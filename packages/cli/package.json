@@ -1,0 +1,20 @@
+{
+  "name": "mcpgate",
+  "version": "0.1.0",
+  "private": true,
+  "bin": {
+    "mcpgate": "./src/index.ts"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@mcpgate/core": "workspace:*",
+    "commander": "^15.0.0"
+  }
+}
