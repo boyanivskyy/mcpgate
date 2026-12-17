@@ -10,3 +10,5 @@ export * from './index/bm25';
 export * from './index/ts-emitter';
 export * from './index/tokenizer';
 export * from './downstream/pool';
+export * from './downstream/validator';
+export * from './upstream/server';

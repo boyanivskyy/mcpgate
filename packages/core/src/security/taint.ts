@@ -18,6 +18,58 @@ export interface TaintEngine {
 }
 
 /**
+ * Baseline Week 1 TaintEngine that tracks observed capability trails and respects explicit `deny` policies.
+ * Week 3 replaces/extends this with full Lethal Trifecta runtime escalation and HITL gating.
+ */
+export class PassthroughTaintEngine implements TaintEngine {
+  private readonly sessionTrails = new Map<
+    string,
+    Array<{ step: number; server: string; tool: string; tags: CapabilityTag[] }>
+  >();
+
+  evaluateCall(params: {
+    sessionId: string;
+    server: string;
+    tool: string;
+    capabilities: CapabilityTag[];
+    configuredAction?: 'allow' | 'approve' | 'deny';
+  }): TaintDecision {
+    const trail = this.sessionTrails.get(params.sessionId) ?? [];
+    trail.push({
+      step: trail.length + 1,
+      server: params.server,
+      tool: params.tool,
+      tags: [...params.capabilities],
+    });
+    this.sessionTrails.set(params.sessionId, trail);
+
+    const untrusted = trail.some((entry) => entry.tags.includes('untrustedInput'));
+    const sensitive = trail.some((entry) => entry.tags.includes('sensitiveRead'));
+
+    if (params.configuredAction === 'deny') {
+      return {
+        allowed: false,
+        action: 'deny',
+        taintState: { untrusted, sensitive },
+        causalTrail: [...trail],
+        reason: `Tool "${params.server}.${params.tool}" is blocked by policy (deny).`,
+      };
+    }
+
+    return {
+      allowed: true,
+      action: params.configuredAction ?? 'allow',
+      taintState: { untrusted, sensitive },
+      causalTrail: [...trail],
+    };
+  }
+
+  resetSession(sessionId: string): void {
+    this.sessionTrails.delete(sessionId);
+  }
+}
+
+/**
  * Infers initial capability tags for a tool using MCP annotations and name/server heuristics.
  */
 export function inferToolCapabilities(
