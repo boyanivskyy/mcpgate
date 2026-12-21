@@ -248,7 +248,12 @@ describe('UpstreamGatewayServer end-to-end integration', () => {
       // 2. Verify exposed tools surface and >85% upfront token reduction
       const listed = await upstreamClient.listTools();
       const toolNames = listed.tools.map((t) => t.name);
-      expect(toolNames).toEqual(['discover', 'call_tool', 'github.gh_get_pull_request']);
+      expect(toolNames).toEqual([
+        'discover',
+        'run_code',
+        'call_tool',
+        'github.gh_get_pull_request',
+      ]);
 
       const baselineTokens = await discoveryIndex.getTotalSchemaTokens();
       const gatewayTokens = gateway.getExposedSchemaTokens();
@@ -353,6 +358,41 @@ describe('UpstreamGatewayServer end-to-end integration', () => {
       });
       expect(deniedCall.isError).toBe(true);
       expect(downstreamCalls.length).toBe(2);
+
+      // 9. Verify `run_code` executes multi-tool TypeScript inside Wasm sandbox with policy & Ajv enforcement
+      const codeRes = await upstreamClient.callTool({
+        name: 'run_code',
+        arguments: {
+          code: `
+            const [issues, pr] = await Promise.all([
+              mcp.github.gh_list_issues({ owner: 'boyanivskyy', repo: 'mcpgate', state: 'open' }),
+              mcp.github.gh_get_pull_request({ owner: 'boyanivskyy', repo: 'mcpgate', pull_number: 7 }),
+            ]);
+            return { ok: Boolean(issues && pr), count: 2 };
+          `,
+        },
+      });
+      expect(codeRes.isError).not.toBe(true);
+      const codeStructured = codeRes.structuredContent as {
+        ok: boolean;
+        value: { ok: boolean; count: number };
+        subcalls: Array<{ server: string; tool: string }>;
+      };
+      expect(codeStructured.ok).toBe(true);
+      expect(codeStructured.value).toEqual({ ok: true, count: 2 });
+      expect(codeStructured.subcalls.length).toBe(2);
+      expect(downstreamCalls.length).toBe(4);
+
+      // 10. Verify `run_code` blocks policy-denied downstream calls cleanly
+      const blockedCode = await upstreamClient.callTool({
+        name: 'run_code',
+        arguments: {
+          code: `return await mcp.postgres.execute_write({ sql: 'DELETE FROM users' });`,
+        },
+      });
+      expect(blockedCode.isError).toBe(true);
+      expect(extractFirstText(blockedCode)).toContain('POLICY_BLOCK');
+      expect(downstreamCalls.length).toBe(4);
     } finally {
       await upstreamClient.close();
       await gateway.close();

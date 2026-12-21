@@ -5,6 +5,8 @@ export * from './config/installer';
 export * from './storage/adapter';
 export * from './storage/sqlite';
 export * from './sandbox/executor';
+export * from './sandbox/ts-strip';
+export * from './sandbox/quickjs-wasm';
 export * from './security/taint';
 export * from './security/scanner';
 export * from './index/discovery';

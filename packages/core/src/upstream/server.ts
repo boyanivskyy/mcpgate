@@ -12,6 +12,8 @@ import type { DownstreamPool } from '../downstream/pool';
 import { ToolArgumentValidator } from '../downstream/validator';
 import type { DiscoveryIndex } from '../index/discovery';
 import { estimateJsonTokens } from '../index/tokenizer';
+import type { SandboxExecutor } from '../sandbox/executor';
+import { WasmCodeSandbox } from '../sandbox/quickjs-wasm';
 import { PassthroughTaintEngine, type TaintEngine } from '../security/taint';
 import type { DiscoverFormat, ServerDirectoryEntry, ToolRecord } from '../types';
 
@@ -19,6 +21,7 @@ export interface UpstreamGatewayOptions {
   pool: DownstreamPool;
   discoveryIndex: DiscoveryIndex;
   config: McpgateConfig;
+  sandbox?: SandboxExecutor;
   taintEngine?: TaintEngine;
   validator?: ToolArgumentValidator;
   serverInfo?: { name: string; version: string };
@@ -59,6 +62,29 @@ const DISCOVER_TOOL_SCHEMA: Tool = {
   annotations: {
     readOnlyHint: true,
     idempotentHint: true,
+  },
+};
+
+const RUN_CODE_TOOL_SCHEMA: Tool = {
+  name: 'run_code',
+  description:
+    'Execute TypeScript/ES2022 async code in an isolated QuickJS-NG WebAssembly sandbox with mcp.<server>.<tool>(args) proxies so multi-step joins stay out of LLM context.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      code: {
+        type: 'string',
+        description:
+          'Async TypeScript/JS function body using `await mcp.<server>.<tool>(args)` and `return result;`',
+      },
+      timeoutMs: {
+        type: 'integer',
+        minimum: 100,
+        maximum: 120000,
+        description: 'Optional wall-clock timeout override in milliseconds',
+      },
+    },
+    required: ['code'],
   },
 };
 
@@ -143,13 +169,33 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function unwrapDownstreamPayload(result: CallToolResult): unknown {
+  if (result.structuredContent !== undefined) {
+    return result.structuredContent;
+  }
+  const content = result.content;
+  if (!Array.isArray(content) || content.length === 0) {
+    return null;
+  }
+  if (content.length === 1 && content[0]?.type === 'text') {
+    const text = content[0].text;
+    try {
+      return JSON.parse(text);
+    } catch {
+      return text;
+    }
+  }
+  return content;
+}
+
 /**
- * Upstream MCP server exposing pinned downstream tools plus `discover` and `call_tool` meta-tools.
+ * Upstream MCP server exposing pinned downstream tools plus `discover`, `run_code`, and `call_tool` meta-tools.
  */
 export class UpstreamGatewayServer {
   private readonly pool: DownstreamPool;
   private readonly discoveryIndex: DiscoveryIndex;
   private readonly config: McpgateConfig;
+  private readonly sandbox?: SandboxExecutor;
   private readonly taintEngine: TaintEngine;
   private readonly validator: ToolArgumentValidator;
   private readonly serverInfo: { name: string; version: string };
@@ -160,6 +206,16 @@ export class UpstreamGatewayServer {
     this.pool = options.pool;
     this.discoveryIndex = options.discoveryIndex;
     this.config = options.config;
+    this.sandbox =
+      options.sandbox ??
+      (options.config.sandbox.enabled
+        ? new WasmCodeSandbox({
+            memoryLimitMb: options.config.sandbox.memoryLimitMb,
+            cpuLimitMs: options.config.sandbox.cpuLimitMs,
+            wallTimeoutMs: options.config.sandbox.wallTimeoutMs,
+            maxSubcalls: options.config.sandbox.maxSubcalls,
+          })
+        : undefined);
     this.taintEngine = options.taintEngine ?? new PassthroughTaintEngine();
     this.validator = options.validator ?? new ToolArgumentValidator();
     this.serverInfo = options.serverInfo ?? {
@@ -184,7 +240,13 @@ export class UpstreamGatewayServer {
       }
     }
 
-    return [DISCOVER_TOOL_SCHEMA, CALL_TOOL_SCHEMA, ...pinned];
+    const metaTools: Tool[] = [DISCOVER_TOOL_SCHEMA];
+    if (this.sandbox && this.config.sandbox.enabled) {
+      metaTools.push(RUN_CODE_TOOL_SCHEMA);
+    }
+    metaTools.push(CALL_TOOL_SCHEMA);
+
+    return [...metaTools, ...pinned];
   }
 
   /**
@@ -251,6 +313,10 @@ export class UpstreamGatewayServer {
 
       if (toolName === 'discover') {
         return this.handleDiscover(args);
+      }
+
+      if (toolName === 'run_code') {
+        return this.handleRunCode(args);
       }
 
       if (toolName === 'call_tool') {
@@ -333,6 +399,77 @@ export class UpstreamGatewayServer {
           score: m.score,
           capabilities: m.capabilities,
         })),
+      },
+    };
+  }
+
+  private async handleRunCode(rawArgs: Record<string, unknown>): Promise<CallToolResult> {
+    if (!this.sandbox || !this.config.sandbox.enabled) {
+      return createErrorResult('Code Mode (`run_code`) is disabled in configuration.');
+    }
+    if (typeof rawArgs.code !== 'string' || rawArgs.code.trim().length === 0) {
+      return createErrorResult('`code` must be a non-empty string.');
+    }
+    let timeoutMs: number | undefined;
+    if (rawArgs.timeoutMs !== undefined) {
+      if (
+        typeof rawArgs.timeoutMs !== 'number' ||
+        !Number.isInteger(rawArgs.timeoutMs) ||
+        rawArgs.timeoutMs < 100
+      ) {
+        return createErrorResult('`timeoutMs` must be an integer >= 100.');
+      }
+      timeoutMs = rawArgs.timeoutMs;
+    }
+
+    const result = await this.sandbox.execute({
+      code: rawArgs.code,
+      timeoutMs,
+      sessionId: this.sessionId,
+      invokeTool: async (server, tool, toolArgs) => {
+        const callResult = await this.executeDownstreamTool(server, tool, toolArgs);
+        if (callResult.isError) {
+          const errText =
+            callResult.content[0]?.type === 'text'
+              ? callResult.content[0].text
+              : 'Downstream tool execution error';
+          if (errText.includes('blocked by policy')) {
+            throw new Error(`POLICY_BLOCK: ${errText}`);
+          }
+          throw new Error(errText);
+        }
+        return unwrapDownstreamPayload(callResult);
+      },
+    });
+
+    if (!result.ok) {
+      return createErrorResult(
+        `[${result.error?.code ?? 'RUNTIME'}] ${result.error?.message ?? 'Sandbox execution failed'}`,
+        {
+          error: result.error,
+          logs: result.logs,
+          subcalls: result.subcalls,
+          cpuMs: result.cpuMs,
+          wallMs: result.wallMs,
+        },
+      );
+    }
+
+    const text =
+      typeof result.value === 'string'
+        ? result.value
+        : JSON.stringify(result.value ?? null, null, 2);
+
+    return {
+      content: [{ type: 'text', text }],
+      structuredContent: {
+        ok: true,
+        value: result.value ?? null,
+        logs: result.logs,
+        subcalls: result.subcalls,
+        cpuMs: result.cpuMs,
+        wallMs: result.wallMs,
+        intermediateTokensSaved: result.intermediateTokensSaved,
       },
     };
   }
