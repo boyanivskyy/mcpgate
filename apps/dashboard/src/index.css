@@ -1,0 +1,66 @@
+@import 'tailwindcss';
+
+:root {
+  --bg-void: #090b0e;
+  --bg-panel: #10141a;
+  --bg-elevated: #151b23;
+  --border-hairline: #1f2733;
+  --accent-emerald: #10f29a;
+  --accent-amber: #ffb020;
+  --accent-crimson: #ff3b5c;
+  --accent-cyan: #38bdf8;
+  --text-primary: #e6edf3;
+  --text-muted: #7d899b;
+}
+
+body {
+  font-family: 'Bricolage Grotesque', ui-sans-serif, sans-serif;
+  background-color: var(--bg-void);
+  background-image:
+    radial-gradient(circle at 14% 0%, rgba(16, 242, 154, 0.07), transparent 36%),
+    radial-gradient(circle at 88% 8%, rgba(255, 59, 92, 0.06), transparent 32%),
+    linear-gradient(rgba(31, 39, 51, 0.35) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(31, 39, 51, 0.35) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    100% 100%,
+    36px 36px,
+    36px 36px;
+}
+
+.font-mono-code {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel-frame {
+  background: linear-gradient(180deg, rgba(21, 27, 35, 0.92), rgba(16, 20, 26, 0.96));
+  border: 1px solid var(--border-hairline);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+@keyframes riseIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stagger-1 {
+  animation: riseIn 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.stagger-2 {
+  animation: riseIn 380ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
+}
+.stagger-3 {
+  animation: riseIn 440ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+.stagger-4 {
+  animation: riseIn 500ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+}

@@ -13,6 +13,8 @@
     "lint:fix": "oxlint . --fix",
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun test",
+    "build:dashboard": "bun run --filter @mcpgate/dashboard build",
+    "dev:server": "bun run apps/server/src/index.ts",
     "doctor": "bun run packages/cli/src/index.ts doctor"
   },
   "devDependencies": {

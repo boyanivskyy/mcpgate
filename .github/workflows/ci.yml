@@ -31,5 +31,8 @@ jobs:
       - name: Format check
         run: bun run format:check
 
+      - name: Build dashboard
+        run: bun run build:dashboard
+
       - name: Run test suite
         run: bun test
