@@ -69,7 +69,11 @@ process.stdin.on('data', (chunk: string) => {
       const msg = JSON.parse(line) as {
         id?: string | number;
         method?: string;
-        params?: { protocolVersion?: string };
+        params?: {
+          protocolVersion?: string;
+          name?: string;
+          arguments?: Record<string, unknown>;
+        };
       };
       if (msg.method === 'initialize' && msg.id !== undefined) {
         process.stdout.write(
@@ -89,6 +93,23 @@ process.stdin.on('data', (chunk: string) => {
             jsonrpc: '2.0',
             id: msg.id,
             result: { tools },
+          })}\n`,
+        );
+      } else if (msg.method === 'tools/call' && msg.id !== undefined) {
+        const name = msg.params?.name ?? 'unknown';
+        const args = msg.params?.arguments ?? {};
+        process.stdout.write(
+          `${JSON.stringify({
+            jsonrpc: '2.0',
+            id: msg.id,
+            result: {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify({ tool: name, args, ok: true }),
+                },
+              ],
+            },
           })}\n`,
         );
       }

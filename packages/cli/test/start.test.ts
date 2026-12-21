@@ -103,6 +103,49 @@ describe('mcpgate start CLI (stdio)', () => {
         .content;
       expect(content[0]?.text).toContain('declare namespace mcp.suite');
       expect(content[0]?.text).toContain('send_email');
+
+      // Verify `call_tool` over live stdio gateway
+      send({
+        jsonrpc: '2.0',
+        id: 4,
+        method: 'tools/call',
+        params: {
+          name: 'call_tool',
+          arguments: {
+            server: 'suite',
+            tool: 'fetch_issue',
+            arguments: { owner: 'boyanivskyy', repo: 'mcpgate', issue_number: 1 },
+          },
+        },
+      });
+      const callRes = await readJsonLine();
+      const callText = (callRes.result as { content: Array<{ type: string; text: string }> })
+        .content[0]?.text;
+      expect(callText).toContain('"tool":"fetch_issue"');
+
+      // Verify `run_code` inside QuickJS-NG Wasm over live stdio gateway
+      send({
+        jsonrpc: '2.0',
+        id: 5,
+        method: 'tools/call',
+        params: {
+          name: 'run_code',
+          arguments: {
+            code: `
+              const res = await mcp.suite.fetch_issue({ owner: 'boyanivskyy', repo: 'mcpgate', issue_number: 9 });
+              return { issueNumber: res.args.issue_number, ok: res.ok };
+            `,
+          },
+        },
+      });
+      const runCodeRes = await readJsonLine();
+      const structured = (
+        runCodeRes.result as {
+          structuredContent: { ok: boolean; value: { issueNumber: number; ok: boolean } };
+        }
+      ).structuredContent;
+      expect(structured.ok).toBe(true);
+      expect(structured.value).toEqual({ issueNumber: 9, ok: true });
     } finally {
       proc.kill();
       await proc.exited;
