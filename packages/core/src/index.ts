@@ -11,6 +11,7 @@ export * from './shaper/redactor';
 export * from './shaper/offload';
 export * from './shaper/inspector';
 export * from './security/taint';
+export * from './security/policy';
 export * from './security/scanner';
 export * from './index/discovery';
 export * from './index/bm25';

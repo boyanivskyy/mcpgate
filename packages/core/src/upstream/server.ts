@@ -14,7 +14,8 @@ import type { DiscoveryIndex } from '../index/discovery';
 import { estimateJsonTokens } from '../index/tokenizer';
 import type { SandboxExecutor } from '../sandbox/executor';
 import { WasmCodeSandbox } from '../sandbox/quickjs-wasm';
-import { PassthroughTaintEngine, type TaintEngine } from '../security/taint';
+import { CircuitBreaker, PolicyEngine } from '../security/policy';
+import { RuntimeTaintEngine, type TaintEngine } from '../security/taint';
 import { inspectStoredHandle } from '../shaper/inspector';
 import {
   InMemoryPayloadHandleStore,
@@ -31,6 +32,7 @@ export interface UpstreamGatewayOptions {
   sandbox?: SandboxExecutor;
   payloadStore?: PayloadHandleStore;
   taintEngine?: TaintEngine;
+  policyEngine?: PolicyEngine;
   validator?: ToolArgumentValidator;
   serverInfo?: { name: string; version: string };
   sessionId?: string;
@@ -246,6 +248,7 @@ export class UpstreamGatewayServer {
   private readonly payloadStore: PayloadHandleStore;
   private readonly payloadShaper: PayloadShaper;
   private readonly taintEngine: TaintEngine;
+  private readonly policyEngine: PolicyEngine;
   private readonly validator: ToolArgumentValidator;
   private readonly serverInfo: { name: string; version: string };
   private readonly sessionId: string;
@@ -271,7 +274,24 @@ export class UpstreamGatewayServer {
       maxInlineTokens: options.config.shaping.maxInlineTokens,
       ttlSeconds: options.config.shaping.payloadTtlSeconds,
     });
-    this.taintEngine = options.taintEngine ?? new PassthroughTaintEngine();
+    this.taintEngine =
+      options.taintEngine ??
+      new RuntimeTaintEngine({
+        enabled: options.config.security.lethalTrifecta.enabled,
+        onViolation: options.config.security.lethalTrifecta.onViolation,
+        taintTtlSeconds: options.config.security.lethalTrifecta.taintTtlSeconds,
+      });
+    this.policyEngine =
+      options.policyEngine ??
+      new PolicyEngine({
+        taintEngine: this.taintEngine,
+        circuitBreaker: new CircuitBreaker({
+          maxCallsPerMinute: options.config.security.circuitBreaker.maxCallsPerMinute,
+          maxIdenticalCallsPerSession:
+            options.config.security.circuitBreaker.maxIdenticalCallsPerSession,
+        }),
+        blockOutboundSecrets: options.config.shaping.redactSecrets,
+      });
     this.validator = options.validator ?? new ToolArgumentValidator();
     this.serverInfo = options.serverInfo ?? {
       name: 'mcpgate',
@@ -494,7 +514,10 @@ export class UpstreamGatewayServer {
             callResult.content[0]?.type === 'text'
               ? callResult.content[0].text
               : 'Downstream tool execution error';
-          if (errText.includes('blocked by policy')) {
+          const details = (
+            callResult.structuredContent as { details?: { policyBlocked?: boolean } } | undefined
+          )?.details;
+          if (details?.policyBlocked) {
             throw new Error(`POLICY_BLOCK: ${errText}`);
           }
           throw new Error(errText);
@@ -638,10 +661,11 @@ export class UpstreamGatewayServer {
     const serverConfig = this.config.servers[server];
     const configuredAction = serverConfig?.policies[tool] ?? serverConfig?.policies.default;
 
-    const decision = this.taintEngine.evaluateCall({
+    const decision = this.policyEngine.evaluate({
       sessionId: this.sessionId,
       server,
       tool,
+      args,
       capabilities: toolRecord.capabilities,
       configuredAction,
     });
@@ -649,7 +673,12 @@ export class UpstreamGatewayServer {
     if (!decision.allowed) {
       return createErrorResult(
         decision.reason ?? `Execution blocked by policy (${decision.action}).`,
-        { taintDecision: decision },
+        {
+          policyBlocked: true,
+          code: decision.code,
+          action: decision.action,
+          taintDecision: decision.taintDecision,
+        },
       );
     }
 
