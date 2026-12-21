@@ -21,4 +21,5 @@ export * from './index/tokenizer';
 export * from './downstream/pool';
 export * from './downstream/validator';
 export * from './upstream/server';
+export * from './upstream/elicitation';
 export * from './doctor/audit';

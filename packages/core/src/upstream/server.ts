@@ -26,6 +26,7 @@ import {
 } from '../shaper/offload';
 import { redactSecrets } from '../shaper/redactor';
 import type { DiscoverFormat, ServerDirectoryEntry, ToolRecord } from '../types';
+import { ApprovalQueue, DualChannelHitlCoordinator } from './elicitation';
 
 export interface UpstreamGatewayOptions {
   pool: DownstreamPool;
@@ -36,6 +37,8 @@ export interface UpstreamGatewayOptions {
   payloadStore?: PayloadHandleStore;
   taintEngine?: TaintEngine;
   policyEngine?: PolicyEngine;
+  hitlCoordinator?: DualChannelHitlCoordinator;
+  approvalQueue?: ApprovalQueue;
   validator?: ToolArgumentValidator;
   serverInfo?: { name: string; version: string };
   sessionId?: string;
@@ -260,6 +263,7 @@ export class UpstreamGatewayServer {
   private readonly payloadShaper: PayloadShaper;
   private readonly taintEngine: TaintEngine;
   private readonly policyEngine: PolicyEngine;
+  private readonly hitlCoordinator: DualChannelHitlCoordinator;
   private readonly validator: ToolArgumentValidator;
   private readonly serverInfo: { name: string; version: string };
   private readonly sessionId: string;
@@ -303,6 +307,14 @@ export class UpstreamGatewayServer {
             options.config.security.circuitBreaker.maxIdenticalCallsPerSession,
         }),
         blockOutboundSecrets: options.config.shaping.redactSecrets,
+      });
+    this.hitlCoordinator =
+      options.hitlCoordinator ??
+      new DualChannelHitlCoordinator({
+        preferMcpElicitation: options.config.security.hitl.preferMcpElicitation,
+        dashboardFallback: options.config.security.hitl.dashboardFallback,
+        approvalTimeoutMs: options.config.security.hitl.approvalTimeoutMs,
+        queue: options.approvalQueue,
       });
     this.validator = options.validator ?? new ToolArgumentValidator();
     this.serverInfo = options.serverInfo ?? {
@@ -432,7 +444,12 @@ export class UpstreamGatewayServer {
     return this.connect(transport);
   }
 
+  getApprovalQueue(): ApprovalQueue {
+    return this.hitlCoordinator.queue;
+  }
+
   async close(): Promise<void> {
+    this.hitlCoordinator.dispose();
     await this.mcpServer?.close();
     this.mcpServer = undefined;
   }
@@ -716,15 +733,50 @@ export class UpstreamGatewayServer {
     });
 
     if (!decision.allowed) {
-      return createErrorResult(
-        decision.reason ?? `Execution blocked by policy (${decision.action}).`,
-        {
-          policyBlocked: true,
-          code: decision.code,
-          action: decision.action,
-          taintDecision: decision.taintDecision,
-        },
-      );
+      if (decision.action === 'approve') {
+        const hitl = await this.hitlCoordinator.requestApproval(this.mcpServer, {
+          sessionId: this.sessionId,
+          server,
+          tool,
+          args,
+          reason: decision.reason ?? `Tool "${server}.${tool}" requires operator approval.`,
+          capabilities: toolRecord.capabilities,
+          causalTrail: decision.taintDecision?.causalTrail,
+        });
+
+        if (!hitl.approved) {
+          return createErrorResult(
+            hitl.reason ?? decision.reason ?? `Execution denied for "${server}.${tool}".`,
+            {
+              policyBlocked: true,
+              code: decision.code,
+              action: decision.action,
+              hitlChannel: hitl.channel,
+              timedOut: hitl.timedOut,
+              taintDecision: decision.taintDecision,
+            },
+          );
+        }
+
+        if (this.taintEngine instanceof RuntimeTaintEngine) {
+          this.taintEngine.recordApprovedCall({
+            sessionId: this.sessionId,
+            server,
+            tool,
+            capabilities: toolRecord.capabilities,
+          });
+        }
+      } else {
+        return createErrorResult(
+          decision.reason ?? `Execution blocked by policy (${decision.action}).`,
+          {
+            policyBlocked: true,
+            code: decision.code,
+            action: decision.action,
+            taintDecision: decision.taintDecision,
+          },
+        );
+      }
     }
 
     try {
