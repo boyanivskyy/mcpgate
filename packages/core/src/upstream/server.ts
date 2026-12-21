@@ -7,6 +7,7 @@ import {
   type CallToolResult,
   type Tool,
 } from '@modelcontextprotocol/sdk/types.js';
+import type { McpgateLockfile } from '../config/lockfile';
 import type { McpgateConfig } from '../config/schema';
 import type { DownstreamPool } from '../downstream/pool';
 import { ToolArgumentValidator } from '../downstream/validator';
@@ -15,6 +16,7 @@ import { estimateJsonTokens } from '../index/tokenizer';
 import type { SandboxExecutor } from '../sandbox/executor';
 import { WasmCodeSandbox } from '../sandbox/quickjs-wasm';
 import { CircuitBreaker, PolicyEngine } from '../security/policy';
+import { scanToolForPoisoning } from '../security/scanner';
 import { RuntimeTaintEngine, type TaintEngine } from '../security/taint';
 import { inspectStoredHandle } from '../shaper/inspector';
 import {
@@ -29,6 +31,7 @@ export interface UpstreamGatewayOptions {
   pool: DownstreamPool;
   discoveryIndex: DiscoveryIndex;
   config: McpgateConfig;
+  lockfile?: McpgateLockfile;
   sandbox?: SandboxExecutor;
   payloadStore?: PayloadHandleStore;
   taintEngine?: TaintEngine;
@@ -240,10 +243,18 @@ function unwrapDownstreamPayload(result: CallToolResult): unknown {
 /**
  * Upstream MCP server exposing pinned downstream tools plus `discover`, `run_code`, and `call_tool` meta-tools.
  */
+const SEVERITY_RANK: Record<'low' | 'medium' | 'high' | 'critical', number> = {
+  low: 1,
+  medium: 2,
+  high: 3,
+  critical: 4,
+};
+
 export class UpstreamGatewayServer {
   private readonly pool: DownstreamPool;
   private readonly discoveryIndex: DiscoveryIndex;
   private readonly config: McpgateConfig;
+  private readonly lockfile?: McpgateLockfile;
   private readonly sandbox?: SandboxExecutor;
   private readonly payloadStore: PayloadHandleStore;
   private readonly payloadShaper: PayloadShaper;
@@ -258,6 +269,7 @@ export class UpstreamGatewayServer {
     this.pool = options.pool;
     this.discoveryIndex = options.discoveryIndex;
     this.config = options.config;
+    this.lockfile = options.lockfile;
     this.sandbox =
       options.sandbox ??
       (options.config.sandbox.enabled
@@ -648,6 +660,39 @@ export class UpstreamGatewayServer {
     if (!toolRecord) {
       return createErrorResult(
         `Downstream tool "${server}.${tool}" was not found. Run discover() to inspect available tools.`,
+      );
+    }
+
+    // 1. Lockfile SHA-256 rug-pull quarantine check
+    if (this.config.security.enforceLockfile && this.lockfile) {
+      const locked = this.lockfile.tools[toolRecord.fullName];
+      if (locked && locked.schemaHash !== toolRecord.schemaHash) {
+        return createErrorResult(
+          `Tool "${toolRecord.fullName}" is quarantined: schema/description hash changed (${locked.schemaHash.slice(0, 12)} -> ${toolRecord.schemaHash.slice(0, 12)}). Run \`mcpgate lock diff\` and \`mcpgate lock approve\` after review.`,
+          {
+            policyBlocked: true,
+            code: 'LOCKFILE_RUG_PULL',
+            previousHash: locked.schemaHash,
+            currentHash: toolRecord.schemaHash,
+          },
+        );
+      }
+    }
+
+    // 2. Tool-poisoning quarantine check
+    const minSeverityRank = SEVERITY_RANK[this.config.security.blockPoisoningSeverity];
+    const blockingFindings = scanToolForPoisoning(toolRecord).filter(
+      (f) => SEVERITY_RANK[f.severity] >= minSeverityRank,
+    );
+    if (blockingFindings.length > 0) {
+      const rules = blockingFindings.map((f) => `${f.rule} (${f.severity})`).join(', ');
+      return createErrorResult(
+        `Tool "${toolRecord.fullName}" is quarantined due to suspected tool poisoning: ${rules}.`,
+        {
+          policyBlocked: true,
+          code: 'TOOL_POISONING',
+          findings: blockingFindings,
+        },
       );
     }
 

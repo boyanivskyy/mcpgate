@@ -2,6 +2,7 @@ export * from './types';
 export * from './config/schema';
 export * from './config/loader';
 export * from './config/installer';
+export * from './config/lockfile';
 export * from './storage/adapter';
 export * from './storage/sqlite';
 export * from './sandbox/executor';

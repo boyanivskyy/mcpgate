@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import {
   BM25DiscoveryIndex,
   DownstreamPool,
   SQLiteStorageAdapter,
   UpstreamGatewayServer,
+  loadLockfile,
   loadMcpgateConfig,
   parseExternalMcpServers,
   parseMcpgateConfig,
@@ -15,6 +16,7 @@ import { readFile } from 'node:fs/promises';
 export interface StartCommandCliOptions {
   config?: string;
   db?: string;
+  lockfile?: string;
 }
 
 async function resolveGatewayConfig(
@@ -80,10 +82,14 @@ export async function executeStartCommand(options: StartCommandCliOptions): Prom
   const connectedCount = statuses.filter((s) => s.status === 'connected').length;
   const totalTools = await discoveryIndex.getTotalToolCount();
 
+  const lockfilePath = options.lockfile ?? resolve(dirname(sourcePath), 'mcpgate.lock.json');
+  const lockfile = await loadLockfile(lockfilePath);
+
   const gateway = new UpstreamGatewayServer({
     pool,
     discoveryIndex,
     config,
+    lockfile,
     payloadStore: storage,
   });
 

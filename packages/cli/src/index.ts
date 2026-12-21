@@ -7,6 +7,7 @@ import {
   type InstallCommandCliOptions,
   type RestoreCommandCliOptions,
 } from './commands/install';
+import { executeLockApprove, executeLockVerify, type LockCommandCliOptions } from './commands/lock';
 import { executeStartCommand, type StartCommandCliOptions } from './commands/start';
 
 const program = new Command();
@@ -40,8 +41,50 @@ program
   .description('Start the mcpgate MCP gateway server over stdio')
   .option('-c, --config <path>', 'Path to mcpgate.config.json or standard .mcp.json')
   .option('--db <path>', 'SQLite database path (use :memory: for ephemeral session)')
+  .option('--lockfile <path>', 'Optional mcpgate.lock.json path')
   .action(async (options: StartCommandCliOptions) => {
     await executeStartCommand(options);
+  });
+
+const lockCmd = program
+  .command('lock')
+  .description('Manage SHA-256 tool schema lockfile for rug-pull protection');
+
+lockCmd
+  .command('approve')
+  .description('Snapshot or approve current downstream tool schemas into mcpgate.lock.json')
+  .option('-c, --config <path>', 'Path to mcpgate.config.json or .mcp.json')
+  .option('-l, --lockfile <path>', 'Lockfile path', 'mcpgate.lock.json')
+  .option('--tool <fullNames...>', 'Approve only specific server.tool entries')
+  .option('-t, --timeout <ms>', 'Server connect timeout in ms', '5000')
+  .action(async (options: LockCommandCliOptions) => {
+    await executeLockApprove(options);
+  });
+
+lockCmd
+  .command('verify')
+  .description(
+    'Verify live downstream tool schemas against mcpgate.lock.json (exits 1 on mutation)',
+  )
+  .option('-c, --config <path>', 'Path to mcpgate.config.json or .mcp.json')
+  .option('-l, --lockfile <path>', 'Lockfile path', 'mcpgate.lock.json')
+  .option('-t, --timeout <ms>', 'Server connect timeout in ms', '5000')
+  .option('--json', 'Output JSON verification report')
+  .action(async (options: LockCommandCliOptions) => {
+    const ok = await executeLockVerify(options);
+    if (!ok) {
+      process.exitCode = 1;
+    }
+  });
+
+lockCmd
+  .command('diff')
+  .description('Show schema/description diffs against mcpgate.lock.json')
+  .option('-c, --config <path>', 'Path to mcpgate.config.json or .mcp.json')
+  .option('-l, --lockfile <path>', 'Lockfile path', 'mcpgate.lock.json')
+  .option('-t, --timeout <ms>', 'Server connect timeout in ms', '5000')
+  .action(async (options: LockCommandCliOptions) => {
+    await executeLockVerify(options);
   });
 
 program
