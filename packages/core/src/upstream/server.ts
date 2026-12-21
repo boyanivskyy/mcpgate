@@ -15,6 +15,13 @@ import { estimateJsonTokens } from '../index/tokenizer';
 import type { SandboxExecutor } from '../sandbox/executor';
 import { WasmCodeSandbox } from '../sandbox/quickjs-wasm';
 import { PassthroughTaintEngine, type TaintEngine } from '../security/taint';
+import { inspectStoredHandle } from '../shaper/inspector';
+import {
+  InMemoryPayloadHandleStore,
+  PayloadShaper,
+  type PayloadHandleStore,
+} from '../shaper/offload';
+import { redactSecrets } from '../shaper/redactor';
 import type { DiscoverFormat, ServerDirectoryEntry, ToolRecord } from '../types';
 
 export interface UpstreamGatewayOptions {
@@ -22,6 +29,7 @@ export interface UpstreamGatewayOptions {
   discoveryIndex: DiscoveryIndex;
   config: McpgateConfig;
   sandbox?: SandboxExecutor;
+  payloadStore?: PayloadHandleStore;
   taintEngine?: TaintEngine;
   validator?: ToolArgumentValidator;
   serverInfo?: { name: string; version: string };
@@ -112,6 +120,45 @@ const CALL_TOOL_SCHEMA: Tool = {
   },
 };
 
+const INSPECT_HANDLE_TOOL_SCHEMA: Tool = {
+  name: 'inspect_handle',
+  description:
+    'Read, filter, or slice an offloaded @handle_<id> payload using jsonPath, grep, offset, and limit.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      handle: {
+        type: 'string',
+        description: 'Offloaded payload handle (e.g. "@handle_7f3a9c12")',
+      },
+      jsonPath: {
+        type: 'string',
+        description: 'Optional JSONPath selector (e.g. "$.items[*].email")',
+      },
+      grep: {
+        type: 'string',
+        description: 'Optional case-insensitive substring filter',
+      },
+      offset: {
+        type: 'integer',
+        minimum: 0,
+        description: 'Starting item or line offset',
+      },
+      limit: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 500,
+        description: 'Maximum items or lines to return',
+      },
+    },
+    required: ['handle'],
+  },
+  annotations: {
+    readOnlyHint: true,
+    idempotentHint: true,
+  },
+};
+
 /**
  * Formats a concise (~120-token) capability directory injected into MCP initialize `instructions`.
  */
@@ -196,6 +243,8 @@ export class UpstreamGatewayServer {
   private readonly discoveryIndex: DiscoveryIndex;
   private readonly config: McpgateConfig;
   private readonly sandbox?: SandboxExecutor;
+  private readonly payloadStore: PayloadHandleStore;
+  private readonly payloadShaper: PayloadShaper;
   private readonly taintEngine: TaintEngine;
   private readonly validator: ToolArgumentValidator;
   private readonly serverInfo: { name: string; version: string };
@@ -216,6 +265,12 @@ export class UpstreamGatewayServer {
             maxSubcalls: options.config.sandbox.maxSubcalls,
           })
         : undefined);
+    this.payloadStore = options.payloadStore ?? new InMemoryPayloadHandleStore();
+    this.payloadShaper = new PayloadShaper({
+      store: this.payloadStore,
+      maxInlineTokens: options.config.shaping.maxInlineTokens,
+      ttlSeconds: options.config.shaping.payloadTtlSeconds,
+    });
     this.taintEngine = options.taintEngine ?? new PassthroughTaintEngine();
     this.validator = options.validator ?? new ToolArgumentValidator();
     this.serverInfo = options.serverInfo ?? {
@@ -244,7 +299,7 @@ export class UpstreamGatewayServer {
     if (this.sandbox && this.config.sandbox.enabled) {
       metaTools.push(RUN_CODE_TOOL_SCHEMA);
     }
-    metaTools.push(CALL_TOOL_SCHEMA);
+    metaTools.push(CALL_TOOL_SCHEMA, INSPECT_HANDLE_TOOL_SCHEMA);
 
     return [...metaTools, ...pinned];
   }
@@ -321,6 +376,10 @@ export class UpstreamGatewayServer {
 
       if (toolName === 'call_tool') {
         return this.handleMetaCallTool(args);
+      }
+
+      if (toolName === 'inspect_handle') {
+        return this.handleInspectHandle(args);
       }
 
       return this.handlePinnedToolCall(toolName, args);
@@ -427,7 +486,9 @@ export class UpstreamGatewayServer {
       timeoutMs,
       sessionId: this.sessionId,
       invokeTool: async (server, tool, toolArgs) => {
-        const callResult = await this.executeDownstreamTool(server, tool, toolArgs);
+        const callResult = await this.executeDownstreamTool(server, tool, toolArgs, {
+          skipOffload: true,
+        });
         if (callResult.isError) {
           const errText =
             callResult.content[0]?.type === 'text'
@@ -439,6 +500,16 @@ export class UpstreamGatewayServer {
           throw new Error(errText);
         }
         return unwrapDownstreamPayload(callResult);
+      },
+      readHandle: async (handle, opts) => {
+        const inspected = await inspectStoredHandle(this.payloadStore, {
+          handle,
+          jsonPath: typeof opts?.jsonPath === 'string' ? opts.jsonPath : undefined,
+          grep: typeof opts?.grep === 'string' ? opts.grep : undefined,
+          offset: typeof opts?.offset === 'number' ? opts.offset : undefined,
+          limit: typeof opts?.limit === 'number' ? opts.limit : undefined,
+        });
+        return inspected.data;
       },
     });
 
@@ -455,16 +526,20 @@ export class UpstreamGatewayServer {
       );
     }
 
+    const sanitizedValue = this.config.shaping.redactSecrets
+      ? redactSecrets(result.value ?? null).value
+      : (result.value ?? null);
+    const shaped = await this.payloadShaper.shape(sanitizedValue);
+    const finalPayload = shaped.offloaded ? shaped.envelope : sanitizedValue;
     const text =
-      typeof result.value === 'string'
-        ? result.value
-        : JSON.stringify(result.value ?? null, null, 2);
+      typeof finalPayload === 'string' ? finalPayload : JSON.stringify(finalPayload, null, 2);
 
     return {
       content: [{ type: 'text', text }],
       structuredContent: {
         ok: true,
-        value: result.value ?? null,
+        offloaded: shaped.offloaded,
+        value: finalPayload,
         logs: result.logs,
         subcalls: result.subcalls,
         cpuMs: result.cpuMs,
@@ -472,6 +547,40 @@ export class UpstreamGatewayServer {
         intermediateTokensSaved: result.intermediateTokensSaved,
       },
     };
+  }
+
+  private async handleInspectHandle(rawArgs: Record<string, unknown>): Promise<CallToolResult> {
+    if (typeof rawArgs.handle !== 'string' || rawArgs.handle.trim().length === 0) {
+      return createErrorResult('`handle` must be a non-empty string.');
+    }
+
+    try {
+      const inspected = await inspectStoredHandle(this.payloadStore, {
+        handle: rawArgs.handle,
+        jsonPath: typeof rawArgs.jsonPath === 'string' ? rawArgs.jsonPath : undefined,
+        grep: typeof rawArgs.grep === 'string' ? rawArgs.grep : undefined,
+        offset: typeof rawArgs.offset === 'number' ? rawArgs.offset : undefined,
+        limit: typeof rawArgs.limit === 'number' ? rawArgs.limit : undefined,
+      });
+
+      const text =
+        typeof inspected.data === 'string'
+          ? inspected.data
+          : JSON.stringify(inspected.data, null, 2);
+
+      return {
+        content: [{ type: 'text', text }],
+        structuredContent: {
+          handle: inspected.handle,
+          totalCount: inspected.totalCount,
+          returnedCount: inspected.returnedCount,
+          offset: inspected.offset,
+          data: inspected.data,
+        },
+      };
+    } catch (error) {
+      return createErrorResult(error instanceof Error ? error.message : String(error));
+    }
   }
 
   private async handleMetaCallTool(rawArgs: Record<string, unknown>): Promise<CallToolResult> {
@@ -510,6 +619,7 @@ export class UpstreamGatewayServer {
     server: string,
     tool: string,
     args: Record<string, unknown>,
+    execOptions: { skipOffload?: boolean } = {},
   ): Promise<CallToolResult> {
     const toolRecord = this.pool.getTool(server, tool);
     if (!toolRecord) {
@@ -544,8 +654,25 @@ export class UpstreamGatewayServer {
     }
 
     try {
-      const result = await this.pool.callTool(server, tool, args);
-      return result as CallToolResult;
+      const rawResult = (await this.pool.callTool(server, tool, args)) as CallToolResult;
+      const sanitizedResult = this.config.shaping.redactSecrets
+        ? redactSecrets(rawResult).value
+        : rawResult;
+
+      if (execOptions.skipOffload || sanitizedResult.isError) {
+        return sanitizedResult;
+      }
+
+      const unwrapped = unwrapDownstreamPayload(sanitizedResult);
+      const shaped = await this.payloadShaper.shape(unwrapped);
+      if (!shaped.offloaded) {
+        return sanitizedResult;
+      }
+
+      return {
+        content: [{ type: 'text', text: JSON.stringify(shaped.envelope, null, 2) }],
+        structuredContent: shaped.envelope as unknown as Record<string, unknown>,
+      };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       return createErrorResult(`Downstream execution failed for "${server}.${tool}": ${message}`);

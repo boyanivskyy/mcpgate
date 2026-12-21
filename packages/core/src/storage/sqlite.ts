@@ -9,6 +9,7 @@ import type {
   ToolRecord,
   ToolSearchHit,
 } from '../types';
+import type { PayloadFormat, PayloadHandleStore, StoredPayloadRecord } from '../shaper/offload';
 import type { SearchToolsOptions, StorageAdapter } from './adapter';
 
 export interface SQLiteStorageOptions {
@@ -154,7 +155,7 @@ function summarizeKeywords(tools: ToolRecord[]): string[] {
 /**
  * Zero-config StorageAdapter backed by `bun:sqlite` in WAL mode with FTS5 BM25 indexing.
  */
-export class SQLiteStorageAdapter implements StorageAdapter {
+export class SQLiteStorageAdapter implements StorageAdapter, PayloadHandleStore {
   private readonly db: Database;
 
   constructor(options: SQLiteStorageOptions = {}) {
@@ -199,6 +200,18 @@ export class SQLiteStorageAdapter implements StorageAdapter {
         param_names,
         tokenize = 'porter unicode61'
       );
+
+      CREATE TABLE IF NOT EXISTS payload_handles (
+        handle TEXT PRIMARY KEY,
+        format TEXT NOT NULL,
+        payload_json TEXT NOT NULL,
+        original_tokens INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_payload_handles_expires_at
+        ON payload_handles(expires_at);
     `);
   }
 
@@ -352,6 +365,66 @@ export class SQLiteStorageAdapter implements StorageAdapter {
     }
 
     return entries;
+  }
+
+  async savePayloadHandle(record: StoredPayloadRecord): Promise<void> {
+    this.db
+      .prepare(`
+        INSERT OR REPLACE INTO payload_handles (
+          handle,
+          format,
+          payload_json,
+          original_tokens,
+          created_at,
+          expires_at
+        ) VALUES (?, ?, ?, ?, ?, ?)
+      `)
+      .run(
+        record.handle,
+        record.format,
+        record.payloadJson,
+        record.originalTokens,
+        record.createdAt,
+        record.expiresAt,
+      );
+  }
+
+  async getPayloadHandle(handle: string): Promise<StoredPayloadRecord | undefined> {
+    const row = this.db
+      .prepare(
+        'SELECT handle, format, payload_json, original_tokens, created_at, expires_at FROM payload_handles WHERE handle = ?',
+      )
+      .get(handle) as {
+      handle: string;
+      format: string;
+      payload_json: string;
+      original_tokens: number;
+      created_at: number;
+      expires_at: number;
+    } | null;
+
+    if (!row) {
+      return undefined;
+    }
+
+    if (row.expires_at <= Date.now()) {
+      this.db.prepare('DELETE FROM payload_handles WHERE handle = ?').run(handle);
+      return undefined;
+    }
+
+    return {
+      handle: row.handle,
+      format: row.format as PayloadFormat,
+      payloadJson: row.payload_json,
+      originalTokens: row.original_tokens,
+      createdAt: row.created_at,
+      expiresAt: row.expires_at,
+    };
+  }
+
+  async purgeExpiredPayloadHandles(nowMs = Date.now()): Promise<number> {
+    const result = this.db.prepare('DELETE FROM payload_handles WHERE expires_at <= ?').run(nowMs);
+    return result.changes;
   }
 
   async close(): Promise<void> {

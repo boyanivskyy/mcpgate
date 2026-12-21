@@ -252,6 +252,7 @@ describe('UpstreamGatewayServer end-to-end integration', () => {
         'discover',
         'run_code',
         'call_tool',
+        'inspect_handle',
         'github.gh_get_pull_request',
       ]);
 

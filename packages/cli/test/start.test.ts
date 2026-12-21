@@ -82,7 +82,12 @@ describe('mcpgate start CLI (stdio)', () => {
       send({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
       const listRes = await readJsonLine();
       const tools = (listRes.result as { tools: Array<{ name: string }> }).tools;
-      expect(tools.map((t) => t.name)).toEqual(['discover', 'run_code', 'call_tool']);
+      expect(tools.map((t) => t.name)).toEqual([
+        'discover',
+        'run_code',
+        'call_tool',
+        'inspect_handle',
+      ]);
 
       send({
         jsonrpc: '2.0',
