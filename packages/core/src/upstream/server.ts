@@ -1,4 +1,5 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import {
   CallToolRequestSchema,
@@ -267,6 +268,11 @@ export class UpstreamGatewayServer {
     const server = await this.buildServer();
     await server.connect(transport);
     return server;
+  }
+
+  async connectStdio(): Promise<Server> {
+    const transport = new StdioServerTransport();
+    return this.connect(transport);
   }
 
   async close(): Promise<void> {
