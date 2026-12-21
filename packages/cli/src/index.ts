@@ -8,6 +8,7 @@ import {
   type RestoreCommandCliOptions,
 } from './commands/install';
 import { executeLockApprove, executeLockVerify, type LockCommandCliOptions } from './commands/lock';
+import { executeReplayCommand, type ReplayCommandCliOptions } from './commands/replay';
 import { executeStartCommand, type StartCommandCliOptions } from './commands/start';
 
 const program = new Command();
@@ -108,6 +109,22 @@ program
   .option('--backup-dir <dir>', 'Directory containing mcpgate config backups', '.mcpgate/backup')
   .action(async (options: RestoreCommandCliOptions) => {
     await executeRestoreCommand(options);
+  });
+
+program
+  .command('replay [traceId]')
+  .description(
+    'Deterministically replay a recorded session trace offline against captured fixtures',
+  )
+  .option('--db <path>', 'SQLite database path', '.mcpgate/mcpgate.db')
+  .option('-c, --config <path>', 'Optional mcpgate.config.json for policy rules')
+  .option('--list', 'List recorded traces')
+  .option('--json', 'Output JSON replay report')
+  .action(async (traceId: string | undefined, options: ReplayCommandCliOptions) => {
+    const ok = await executeReplayCommand(traceId, options);
+    if (!ok) {
+      process.exitCode = 1;
+    }
   });
 
 if (import.meta.main) {

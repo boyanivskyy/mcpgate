@@ -91,6 +91,7 @@ export async function executeStartCommand(options: StartCommandCliOptions): Prom
     config,
     lockfile,
     payloadStore: storage,
+    traceStore: storage,
   });
 
   const shutdown = async () => {

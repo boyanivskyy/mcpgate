@@ -22,4 +22,6 @@ export * from './downstream/pool';
 export * from './downstream/validator';
 export * from './upstream/server';
 export * from './upstream/elicitation';
+export * from './trace/recorder';
+export * from './trace/replayer';
 export * from './doctor/audit';

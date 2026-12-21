@@ -10,6 +10,12 @@ import type {
   ToolSearchHit,
 } from '../types';
 import type { PayloadFormat, PayloadHandleStore, StoredPayloadRecord } from '../shaper/offload';
+import type {
+  StoredTraceDetail,
+  StoredTraceSummary,
+  TraceEventRecord,
+  TraceStore,
+} from '../trace/recorder';
 import type { SearchToolsOptions, StorageAdapter } from './adapter';
 
 export interface SQLiteStorageOptions {
@@ -155,7 +161,7 @@ function summarizeKeywords(tools: ToolRecord[]): string[] {
 /**
  * Zero-config StorageAdapter backed by `bun:sqlite` in WAL mode with FTS5 BM25 indexing.
  */
-export class SQLiteStorageAdapter implements StorageAdapter, PayloadHandleStore {
+export class SQLiteStorageAdapter implements StorageAdapter, PayloadHandleStore, TraceStore {
   private readonly db: Database;
 
   constructor(options: SQLiteStorageOptions = {}) {
@@ -212,6 +218,23 @@ export class SQLiteStorageAdapter implements StorageAdapter, PayloadHandleStore 
 
       CREATE INDEX IF NOT EXISTS idx_payload_handles_expires_at
         ON payload_handles(expires_at);
+
+      CREATE TABLE IF NOT EXISTS trace_events (
+        id TEXT PRIMARY KEY,
+        trace_id TEXT NOT NULL,
+        session_id TEXT NOT NULL,
+        timestamp_ms INTEGER NOT NULL,
+        kind TEXT NOT NULL,
+        ok INTEGER NOT NULL,
+        tokens_saved INTEGER NOT NULL,
+        offload_tokens_saved INTEGER NOT NULL,
+        payload_json TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_trace_events_trace_id
+        ON trace_events(trace_id, timestamp_ms);
+      CREATE INDEX IF NOT EXISTS idx_trace_events_timestamp
+        ON trace_events(timestamp_ms DESC);
     `);
   }
 
@@ -425,6 +448,111 @@ export class SQLiteStorageAdapter implements StorageAdapter, PayloadHandleStore 
   async purgeExpiredPayloadHandles(nowMs = Date.now()): Promise<number> {
     const result = this.db.prepare('DELETE FROM payload_handles WHERE expires_at <= ?').run(nowMs);
     return result.changes;
+  }
+
+  async saveTraceEvent(event: TraceEventRecord): Promise<void> {
+    this.db
+      .prepare(`
+        INSERT OR REPLACE INTO trace_events (
+          id,
+          trace_id,
+          session_id,
+          timestamp_ms,
+          kind,
+          ok,
+          tokens_saved,
+          offload_tokens_saved,
+          payload_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `)
+      .run(
+        event.id,
+        event.traceId,
+        event.sessionId,
+        event.timestampMs,
+        event.kind,
+        event.ok ? 1 : 0,
+        event.tokensSaved,
+        event.offloadTokensSaved,
+        JSON.stringify(event),
+      );
+  }
+
+  async listTraces(limit = 50): Promise<StoredTraceSummary[]> {
+    const rows = this.db
+      .prepare(`
+        SELECT
+          trace_id,
+          MAX(session_id) AS session_id,
+          MIN(timestamp_ms) AS created_at,
+          MAX(timestamp_ms) AS updated_at,
+          COUNT(*) AS event_count,
+          SUM(CASE WHEN kind = 'policy_block' THEN 1 ELSE 0 END) AS blocked_count,
+          SUM(tokens_saved) AS intermediate_tokens_saved,
+          SUM(offload_tokens_saved) AS offload_tokens_saved
+        FROM trace_events
+        GROUP BY trace_id
+        ORDER BY updated_at DESC
+        LIMIT ?
+      `)
+      .all(limit) as Array<{
+      trace_id: string;
+      session_id: string;
+      created_at: number;
+      updated_at: number;
+      event_count: number;
+      blocked_count: number;
+      intermediate_tokens_saved: number;
+      offload_tokens_saved: number;
+    }>;
+
+    return rows.map((row) => ({
+      traceId: row.trace_id,
+      sessionId: row.session_id,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      eventCount: row.event_count,
+      blockedCount: row.blocked_count,
+      intermediateTokensSaved: row.intermediate_tokens_saved,
+      offloadTokensSaved: row.offload_tokens_saved,
+    }));
+  }
+
+  async getTrace(traceId: string): Promise<StoredTraceDetail | undefined> {
+    const rows = this.db
+      .prepare(
+        'SELECT payload_json FROM trace_events WHERE trace_id = ? ORDER BY timestamp_ms ASC, rowid ASC',
+      )
+      .all(traceId) as Array<{ payload_json: string }>;
+
+    if (rows.length === 0) {
+      return undefined;
+    }
+
+    const events = rows.map((r) => JSON.parse(r.payload_json) as TraceEventRecord);
+    const first = events[0]!;
+    const last = events[events.length - 1]!;
+
+    return {
+      traceId,
+      sessionId: first.sessionId,
+      createdAt: first.timestampMs,
+      updatedAt: last.timestampMs,
+      eventCount: events.length,
+      blockedCount: events.filter((e) => e.kind === 'policy_block').length,
+      intermediateTokensSaved: events.reduce((s, e) => s + e.tokensSaved, 0),
+      offloadTokensSaved: events.reduce((s, e) => s + e.offloadTokensSaved, 0),
+      events,
+    };
+  }
+
+  async listRecentEvents(limit = 100): Promise<TraceEventRecord[]> {
+    const rows = this.db
+      .prepare(
+        'SELECT payload_json FROM trace_events ORDER BY timestamp_ms DESC, rowid DESC LIMIT ?',
+      )
+      .all(limit) as Array<{ payload_json: string }>;
+    return rows.map((r) => JSON.parse(r.payload_json) as TraceEventRecord);
   }
 
   async close(): Promise<void> {

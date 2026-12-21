@@ -25,8 +25,27 @@ import {
   type PayloadHandleStore,
 } from '../shaper/offload';
 import { redactSecrets } from '../shaper/redactor';
+import {
+  TraceRecorder,
+  type GatewayMetricsSnapshot,
+  type RecordedDownstreamFixture,
+  type TraceStore,
+} from '../trace/recorder';
 import type { DiscoverFormat, ServerDirectoryEntry, ToolRecord } from '../types';
 import { ApprovalQueue, DualChannelHitlCoordinator } from './elicitation';
+
+export interface FinOpsSnapshot {
+  traceId: string;
+  sessionId: string;
+  totalTools: number;
+  baselineSchemaTokens: number;
+  exposedSchemaTokens: number;
+  schemaTokensSaved: number;
+  schemaSavingsPercent: number;
+  pendingApprovals: number;
+  metrics: GatewayMetricsSnapshot;
+  servers: ReturnType<DownstreamPool['getStatuses']>;
+}
 
 export interface UpstreamGatewayOptions {
   pool: DownstreamPool;
@@ -35,6 +54,8 @@ export interface UpstreamGatewayOptions {
   lockfile?: McpgateLockfile;
   sandbox?: SandboxExecutor;
   payloadStore?: PayloadHandleStore;
+  traceStore?: TraceStore;
+  traceRecorder?: TraceRecorder;
   taintEngine?: TaintEngine;
   policyEngine?: PolicyEngine;
   hitlCoordinator?: DualChannelHitlCoordinator;
@@ -264,6 +285,7 @@ export class UpstreamGatewayServer {
   private readonly taintEngine: TaintEngine;
   private readonly policyEngine: PolicyEngine;
   private readonly hitlCoordinator: DualChannelHitlCoordinator;
+  private readonly traceRecorder: TraceRecorder;
   private readonly validator: ToolArgumentValidator;
   private readonly serverInfo: { name: string; version: string };
   private readonly sessionId: string;
@@ -322,6 +344,12 @@ export class UpstreamGatewayServer {
       version: '0.1.0',
     };
     this.sessionId = options.sessionId ?? crypto.randomUUID();
+    this.traceRecorder =
+      options.traceRecorder ??
+      new TraceRecorder({
+        sessionId: this.sessionId,
+        store: options.traceStore,
+      });
   }
 
   /**
@@ -448,6 +476,40 @@ export class UpstreamGatewayServer {
     return this.hitlCoordinator.queue;
   }
 
+  getTraceRecorder(): TraceRecorder {
+    return this.traceRecorder;
+  }
+
+  getLockfile(): McpgateLockfile | undefined {
+    return this.lockfile;
+  }
+
+  async getFinOpsSnapshot(): Promise<FinOpsSnapshot> {
+    const [totalTools, baselineSchemaTokens] = await Promise.all([
+      this.discoveryIndex.getTotalToolCount(),
+      this.discoveryIndex.getTotalSchemaTokens(),
+    ]);
+    const exposedSchemaTokens = this.getExposedSchemaTokens();
+    const schemaTokensSaved = Math.max(0, baselineSchemaTokens - exposedSchemaTokens);
+    const schemaSavingsPercent =
+      baselineSchemaTokens > 0
+        ? Number(((schemaTokensSaved / baselineSchemaTokens) * 100).toFixed(1))
+        : 0;
+
+    return {
+      traceId: this.traceRecorder.traceId,
+      sessionId: this.sessionId,
+      totalTools,
+      baselineSchemaTokens,
+      exposedSchemaTokens,
+      schemaTokensSaved,
+      schemaSavingsPercent,
+      pendingApprovals: this.hitlCoordinator.queue.listPending().length,
+      metrics: this.traceRecorder.getMetrics(),
+      servers: this.pool.getStatuses(),
+    };
+  }
+
   async close(): Promise<void> {
     this.hitlCoordinator.dispose();
     await this.mcpServer?.close();
@@ -485,11 +547,22 @@ export class UpstreamGatewayServer {
       return createErrorResult('`server` must be a string when provided.');
     }
 
+    const startMs = performance.now();
     const result = await this.discoveryIndex.discover({
       query: rawArgs.query,
       server: typeof rawArgs.server === 'string' ? rawArgs.server : undefined,
       format,
       limit,
+    });
+
+    await this.traceRecorder.record({
+      kind: 'discover',
+      query: rawArgs.query,
+      server: typeof rawArgs.server === 'string' ? rawArgs.server : undefined,
+      ok: true,
+      durationMs: Math.round(performance.now() - startMs),
+      tokensSaved: Math.max(0, result.baselineSchemaTokens - result.returnedTokens),
+      offloadTokensSaved: 0,
     });
 
     return {
@@ -530,19 +603,33 @@ export class UpstreamGatewayServer {
       timeoutMs = rawArgs.timeoutMs;
     }
 
+    const recordedFixtures: RecordedDownstreamFixture[] = [];
     const result = await this.sandbox.execute({
       code: rawArgs.code,
       timeoutMs,
       sessionId: this.sessionId,
       invokeTool: async (server, tool, toolArgs) => {
+        const subStart = performance.now();
         const callResult = await this.executeDownstreamTool(server, tool, toolArgs, {
           skipOffload: true,
+          suppressTrace: true,
         });
+        const subDuration = Math.round(performance.now() - subStart);
         if (callResult.isError) {
           const errText =
             callResult.content[0]?.type === 'text'
               ? callResult.content[0].text
               : 'Downstream tool execution error';
+          recordedFixtures.push({
+            step: recordedFixtures.length + 1,
+            server,
+            tool,
+            args: toolArgs,
+            response: errText,
+            isError: true,
+            durationMs: subDuration,
+            rawTokens: 0,
+          });
           const details = (
             callResult.structuredContent as { details?: { policyBlocked?: boolean } } | undefined
           )?.details;
@@ -551,7 +638,18 @@ export class UpstreamGatewayServer {
           }
           throw new Error(errText);
         }
-        return unwrapDownstreamPayload(callResult);
+        const unwrapped = unwrapDownstreamPayload(callResult);
+        recordedFixtures.push({
+          step: recordedFixtures.length + 1,
+          server,
+          tool,
+          args: toolArgs,
+          response: unwrapped,
+          isError: false,
+          durationMs: subDuration,
+          rawTokens: estimateJsonTokens(unwrapped),
+        });
+        return unwrapped;
       },
       readHandle: async (handle, opts) => {
         const inspected = await inspectStoredHandle(this.payloadStore, {
@@ -566,6 +664,19 @@ export class UpstreamGatewayServer {
     });
 
     if (!result.ok) {
+      await this.traceRecorder.record({
+        kind: result.error?.code === 'POLICY_BLOCK' ? 'policy_block' : 'run_code',
+        code: rawArgs.code,
+        ok: false,
+        durationMs: result.wallMs,
+        tokensSaved: 0,
+        offloadTokensSaved: 0,
+        errorCode: result.error?.code,
+        errorMessage: result.error?.message,
+        subcalls: result.subcalls,
+        fixtures: recordedFixtures,
+      });
+
       return createErrorResult(
         `[${result.error?.code ?? 'RUNTIME'}] ${result.error?.message ?? 'Sandbox execution failed'}`,
         {
@@ -582,9 +693,23 @@ export class UpstreamGatewayServer {
       ? redactSecrets(result.value ?? null).value
       : (result.value ?? null);
     const shaped = await this.payloadShaper.shape(sanitizedValue);
+    const offloadTokensSaved = shaped.offloaded
+      ? Math.max(0, shaped.originalTokens - shaped.envelope.returnedTokens)
+      : 0;
     const finalPayload = shaped.offloaded ? shaped.envelope : sanitizedValue;
     const text =
       typeof finalPayload === 'string' ? finalPayload : JSON.stringify(finalPayload, null, 2);
+
+    await this.traceRecorder.record({
+      kind: 'run_code',
+      code: rawArgs.code,
+      ok: true,
+      durationMs: result.wallMs,
+      tokensSaved: result.intermediateTokensSaved,
+      offloadTokensSaved,
+      subcalls: result.subcalls,
+      fixtures: recordedFixtures,
+    });
 
     return {
       content: [{ type: 'text', text }],
@@ -606,6 +731,7 @@ export class UpstreamGatewayServer {
       return createErrorResult('`handle` must be a non-empty string.');
     }
 
+    const startMs = performance.now();
     try {
       const inspected = await inspectStoredHandle(this.payloadStore, {
         handle: rawArgs.handle,
@@ -619,6 +745,15 @@ export class UpstreamGatewayServer {
         typeof inspected.data === 'string'
           ? inspected.data
           : JSON.stringify(inspected.data, null, 2);
+
+      await this.traceRecorder.record({
+        kind: 'inspect_handle',
+        args: rawArgs,
+        ok: true,
+        durationMs: Math.round(performance.now() - startMs),
+        tokensSaved: 0,
+        offloadTokensSaved: 0,
+      });
 
       return {
         content: [{ type: 'text', text }],
@@ -664,15 +799,21 @@ export class UpstreamGatewayServer {
 
     const server = fullName.slice(0, dotIndex);
     const tool = fullName.slice(dotIndex + 1);
-    return this.executeDownstreamTool(server, tool, args);
+    return this.executeDownstreamTool(server, tool, args, { eventKind: 'pinned_tool' });
   }
 
   private async executeDownstreamTool(
     server: string,
     tool: string,
     args: Record<string, unknown>,
-    execOptions: { skipOffload?: boolean } = {},
+    execOptions: {
+      skipOffload?: boolean;
+      suppressTrace?: boolean;
+      eventKind?: 'call_tool' | 'pinned_tool';
+    } = {},
   ): Promise<CallToolResult> {
+    const startMs = performance.now();
+    const kind = execOptions.eventKind ?? 'call_tool';
     const toolRecord = this.pool.getTool(server, tool);
     if (!toolRecord) {
       return createErrorResult(
@@ -684,15 +825,28 @@ export class UpstreamGatewayServer {
     if (this.config.security.enforceLockfile && this.lockfile) {
       const locked = this.lockfile.tools[toolRecord.fullName];
       if (locked && locked.schemaHash !== toolRecord.schemaHash) {
-        return createErrorResult(
-          `Tool "${toolRecord.fullName}" is quarantined: schema/description hash changed (${locked.schemaHash.slice(0, 12)} -> ${toolRecord.schemaHash.slice(0, 12)}). Run \`mcpgate lock diff\` and \`mcpgate lock approve\` after review.`,
-          {
-            policyBlocked: true,
-            code: 'LOCKFILE_RUG_PULL',
-            previousHash: locked.schemaHash,
-            currentHash: toolRecord.schemaHash,
-          },
-        );
+        const msg = `Tool "${toolRecord.fullName}" is quarantined: schema/description hash changed (${locked.schemaHash.slice(0, 12)} -> ${toolRecord.schemaHash.slice(0, 12)}). Run \`mcpgate lock diff\` and \`mcpgate lock approve\` after review.`;
+        if (!execOptions.suppressTrace) {
+          await this.traceRecorder.record({
+            kind: 'policy_block',
+            server,
+            tool,
+            args,
+            ok: false,
+            durationMs: Math.round(performance.now() - startMs),
+            tokensSaved: 0,
+            offloadTokensSaved: 0,
+            errorCode: 'LOCKFILE_RUG_PULL',
+            errorMessage: msg,
+            capabilities: toolRecord.capabilities,
+          });
+        }
+        return createErrorResult(msg, {
+          policyBlocked: true,
+          code: 'LOCKFILE_RUG_PULL',
+          previousHash: locked.schemaHash,
+          currentHash: toolRecord.schemaHash,
+        });
       }
     }
 
@@ -703,14 +857,27 @@ export class UpstreamGatewayServer {
     );
     if (blockingFindings.length > 0) {
       const rules = blockingFindings.map((f) => `${f.rule} (${f.severity})`).join(', ');
-      return createErrorResult(
-        `Tool "${toolRecord.fullName}" is quarantined due to suspected tool poisoning: ${rules}.`,
-        {
-          policyBlocked: true,
-          code: 'TOOL_POISONING',
-          findings: blockingFindings,
-        },
-      );
+      const msg = `Tool "${toolRecord.fullName}" is quarantined due to suspected tool poisoning: ${rules}.`;
+      if (!execOptions.suppressTrace) {
+        await this.traceRecorder.record({
+          kind: 'policy_block',
+          server,
+          tool,
+          args,
+          ok: false,
+          durationMs: Math.round(performance.now() - startMs),
+          tokensSaved: 0,
+          offloadTokensSaved: 0,
+          errorCode: 'TOOL_POISONING',
+          errorMessage: msg,
+          capabilities: toolRecord.capabilities,
+        });
+      }
+      return createErrorResult(msg, {
+        policyBlocked: true,
+        code: 'TOOL_POISONING',
+        findings: blockingFindings,
+      });
     }
 
     const validation = this.validator.validate(toolRecord, args);
@@ -745,17 +912,32 @@ export class UpstreamGatewayServer {
         });
 
         if (!hitl.approved) {
-          return createErrorResult(
-            hitl.reason ?? decision.reason ?? `Execution denied for "${server}.${tool}".`,
-            {
-              policyBlocked: true,
-              code: decision.code,
-              action: decision.action,
-              hitlChannel: hitl.channel,
-              timedOut: hitl.timedOut,
-              taintDecision: decision.taintDecision,
-            },
-          );
+          const denyMsg =
+            hitl.reason ?? decision.reason ?? `Execution denied for "${server}.${tool}".`;
+          if (!execOptions.suppressTrace) {
+            await this.traceRecorder.record({
+              kind: 'policy_block',
+              server,
+              tool,
+              args,
+              ok: false,
+              durationMs: Math.round(performance.now() - startMs),
+              tokensSaved: 0,
+              offloadTokensSaved: 0,
+              errorCode: decision.code,
+              errorMessage: denyMsg,
+              causalTrail: decision.taintDecision?.causalTrail,
+              capabilities: toolRecord.capabilities,
+            });
+          }
+          return createErrorResult(denyMsg, {
+            policyBlocked: true,
+            code: decision.code,
+            action: decision.action,
+            hitlChannel: hitl.channel,
+            timedOut: hitl.timedOut,
+            taintDecision: decision.taintDecision,
+          });
         }
 
         if (this.taintEngine instanceof RuntimeTaintEngine) {
@@ -767,15 +949,29 @@ export class UpstreamGatewayServer {
           });
         }
       } else {
-        return createErrorResult(
-          decision.reason ?? `Execution blocked by policy (${decision.action}).`,
-          {
-            policyBlocked: true,
-            code: decision.code,
-            action: decision.action,
-            taintDecision: decision.taintDecision,
-          },
-        );
+        const blockMsg = decision.reason ?? `Execution blocked by policy (${decision.action}).`;
+        if (!execOptions.suppressTrace) {
+          await this.traceRecorder.record({
+            kind: 'policy_block',
+            server,
+            tool,
+            args,
+            ok: false,
+            durationMs: Math.round(performance.now() - startMs),
+            tokensSaved: 0,
+            offloadTokensSaved: 0,
+            errorCode: decision.code,
+            errorMessage: blockMsg,
+            causalTrail: decision.taintDecision?.causalTrail,
+            capabilities: toolRecord.capabilities,
+          });
+        }
+        return createErrorResult(blockMsg, {
+          policyBlocked: true,
+          code: decision.code,
+          action: decision.action,
+          taintDecision: decision.taintDecision,
+        });
       }
     }
 
@@ -786,11 +982,42 @@ export class UpstreamGatewayServer {
         : rawResult;
 
       if (execOptions.skipOffload || sanitizedResult.isError) {
+        if (!execOptions.suppressTrace) {
+          await this.traceRecorder.record({
+            kind,
+            server,
+            tool,
+            args,
+            ok: !sanitizedResult.isError,
+            durationMs: Math.round(performance.now() - startMs),
+            tokensSaved: 0,
+            offloadTokensSaved: 0,
+            capabilities: toolRecord.capabilities,
+          });
+        }
         return sanitizedResult;
       }
 
       const unwrapped = unwrapDownstreamPayload(sanitizedResult);
       const shaped = await this.payloadShaper.shape(unwrapped);
+      const offloadSaved = shaped.offloaded
+        ? Math.max(0, shaped.originalTokens - shaped.envelope.returnedTokens)
+        : 0;
+
+      if (!execOptions.suppressTrace) {
+        await this.traceRecorder.record({
+          kind,
+          server,
+          tool,
+          args,
+          ok: true,
+          durationMs: Math.round(performance.now() - startMs),
+          tokensSaved: 0,
+          offloadTokensSaved: offloadSaved,
+          capabilities: toolRecord.capabilities,
+        });
+      }
+
       if (!shaped.offloaded) {
         return sanitizedResult;
       }
@@ -801,6 +1028,20 @@ export class UpstreamGatewayServer {
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      if (!execOptions.suppressTrace) {
+        await this.traceRecorder.record({
+          kind,
+          server,
+          tool,
+          args,
+          ok: false,
+          durationMs: Math.round(performance.now() - startMs),
+          tokensSaved: 0,
+          offloadTokensSaved: 0,
+          errorMessage: message,
+          capabilities: toolRecord.capabilities,
+        });
+      }
       return createErrorResult(`Downstream execution failed for "${server}.${tool}": ${message}`);
     }
   }
