@@ -15,7 +15,8 @@
     "test": "bun test",
     "build:dashboard": "bun run --filter @mcpgate/dashboard build",
     "dev:server": "bun run apps/server/src/index.ts",
-    "doctor": "bun run packages/cli/src/index.ts doctor"
+    "doctor": "bun run packages/cli/src/index.ts doctor",
+    "eval": "bun run packages/evals/src/cli.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.3.10",
