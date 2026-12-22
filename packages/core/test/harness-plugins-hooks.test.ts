@@ -221,14 +221,14 @@ enabled = true
       expect(existsSync(join(agyDir, 'plugin.json'))).toBe(true);
       expect(existsSync(join(agyDir, 'mcp_config.json'))).toBe(true);
       expect(existsSync(join(agyDir, 'hooks.json'))).toBe(true);
-      expect(existsSync(join(agyDir, 'skills', 'mcpgate', 'SKILL.md'))).toBe(true);
+      expect(existsSync(join(agyDir, 'skills', 'toolward', 'SKILL.md'))).toBe(true);
       expect(agy.filesWritten.length).toBe(4);
 
       const agyHooks = JSON.parse(await readFile(join(agyDir, 'hooks.json'), 'utf8')) as Record<
         string,
         unknown
       >;
-      expect('mcpgate-runtime-firewall' in agyHooks).toBe(true);
+      expect('toolward-runtime-firewall' in agyHooks).toBe(true);
 
       const claudeDir = join(dir, 'claude-plugin');
       const claude = await exportHarnessPlugin({

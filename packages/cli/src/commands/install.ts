@@ -1,4 +1,4 @@
-import { installMcpgateIntoConfig, restoreMcpgateConfigs } from '@mcpgate/core';
+import { installMcpgateIntoConfig, restoreMcpgateConfigs } from '@toolward/core';
 
 export interface InstallCommandCliOptions {
   target: string;

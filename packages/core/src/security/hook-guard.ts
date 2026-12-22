@@ -238,7 +238,7 @@ function buildStdoutPayload(
     }
     return {
       decision: decision === 'deny' ? 'deny' : 'force_ask',
-      reason: reason ?? 'Blocked by mcpgate runtime firewall',
+      reason: reason ?? 'Blocked by toolward runtime firewall',
     };
   }
 
@@ -255,7 +255,7 @@ function buildStdoutPayload(
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
       permissionDecision: decision === 'deny' ? 'deny' : 'ask',
-      permissionDecisionReason: reason ?? 'Blocked by mcpgate runtime firewall',
+      permissionDecisionReason: reason ?? 'Blocked by toolward runtime firewall',
     },
   };
 }
@@ -293,7 +293,7 @@ export async function evaluateHarnessHook(
     const secretScan = redactSecrets(invocation.args);
     if (secretScan.redactions.length > 0) {
       const kinds = [...new Set(secretScan.redactions.map((r) => r.kind))].join(', ');
-      const reason = `[mcpgate] Blocked outbound secret exfiltration (${kinds}) via ${sourceLabel}.`;
+      const reason = `[toolward] Blocked outbound secret exfiltration (${kinds}) via ${sourceLabel}.`;
       await options.storage.saveTraceEvent({
         id: crypto.randomUUID(),
         traceId: `hook_${invocation.sessionId}`,
@@ -334,7 +334,7 @@ export async function evaluateHarnessHook(
       `sensitiveRead via ${sensitiveStep.sourceLabel}`,
       `externalSink attempted via ${sourceLabel}`,
     ];
-    const reason = `[mcpgate] Lethal Trifecta intercepted across ${invocation.harness} session: ${causalTrail.join(' -> ')}.`;
+    const reason = `[toolward] Lethal Trifecta intercepted across ${invocation.harness} session: ${causalTrail.join(' -> ')}.`;
 
     await options.storage.saveTraceEvent({
       id: crypto.randomUUID(),

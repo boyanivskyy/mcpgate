@@ -5,8 +5,8 @@ import {
   ListToolsRequestSchema,
   type Tool,
 } from '@modelcontextprotocol/sdk/types.js';
-import type { CapabilityTag, McpgateConfig } from '@mcpgate/core';
-import { parseMcpgateConfig } from '@mcpgate/core';
+import type { CapabilityTag, McpgateConfig } from '@toolward/core';
+import { parseMcpgateConfig } from '@toolward/core';
 
 export interface MockServerDefinition {
   name: string;

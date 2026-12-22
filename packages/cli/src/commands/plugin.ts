@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { exportHarnessPlugin, type ExportHarnessTarget } from '@mcpgate/core';
+import { exportHarnessPlugin, type ExportHarnessTarget } from '@toolward/core';
 
 export interface PluginExportCliOptions {
   harness: ExportHarnessTarget;

@@ -1,5 +1,5 @@
 {
-  "name": "@mcpgate/server",
+  "name": "@toolward/server",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,8 +12,8 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@mcpgate/core": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.30.0",
+    "@toolward/core": "workspace:*",
     "hono": "^4.13.7"
   }
 }

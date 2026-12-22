@@ -12,7 +12,7 @@
       },
     },
     "apps/dashboard": {
-      "name": "@mcpgate/dashboard",
+      "name": "@toolward/dashboard",
       "version": "0.1.0",
       "dependencies": {
         "react": "^19.1.0",
@@ -28,7 +28,7 @@
       },
     },
     "apps/demo-video": {
-      "name": "@mcpgate/demo-video",
+      "name": "@toolward/demo-video",
       "version": "0.1.0",
       "dependencies": {
         "@remotion/cli": "^4.0.286",
@@ -43,27 +43,27 @@
       },
     },
     "apps/server": {
-      "name": "@mcpgate/server",
+      "name": "@toolward/server",
       "version": "0.1.0",
       "dependencies": {
-        "@mcpgate/core": "workspace:*",
         "@modelcontextprotocol/sdk": "^1.30.0",
+        "@toolward/core": "workspace:*",
         "hono": "^4.13.7",
       },
     },
     "packages/cli": {
-      "name": "mcpgate",
+      "name": "toolward",
       "version": "0.1.0",
       "bin": {
-        "mcpgate": "./src/index.ts",
+        "toolward": "./src/index.ts",
       },
       "dependencies": {
-        "@mcpgate/core": "workspace:*",
+        "@toolward/core": "workspace:*",
         "commander": "^15.0.0",
       },
     },
     "packages/core": {
-      "name": "@mcpgate/core",
+      "name": "@toolward/core",
       "version": "0.1.0",
       "dependencies": {
         "@jitl/quickjs-ng-wasmfile-release-sync": "^0.32.0",
@@ -75,11 +75,11 @@
       },
     },
     "packages/evals": {
-      "name": "@mcpgate/evals",
+      "name": "@toolward/evals",
       "version": "0.1.0",
       "dependencies": {
-        "@mcpgate/core": "workspace:*",
         "@modelcontextprotocol/sdk": "^1.30.0",
+        "@toolward/core": "workspace:*",
         "zod": "^4.6.2",
       },
     },
@@ -198,16 +198,6 @@
     "@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.6.0", "", {}, "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw=="],
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
-
-    "@mcpgate/core": ["@mcpgate/core@workspace:packages/core"],
-
-    "@mcpgate/dashboard": ["@mcpgate/dashboard@workspace:apps/dashboard"],
-
-    "@mcpgate/demo-video": ["@mcpgate/demo-video@workspace:apps/demo-video"],
-
-    "@mcpgate/evals": ["@mcpgate/evals@workspace:packages/evals"],
-
-    "@mcpgate/server": ["@mcpgate/server@workspace:apps/server"],
 
     "@mediabunny/aac-encoder": ["@mediabunny/aac-encoder@1.66.8", "", { "peerDependencies": { "mediabunny": "^1.0.0" } }, "sha512-5hmiSA0KRHbQh8K+xvVBIjzfLQUckiNPpv8Kw9DQ7tbj0xZlTHsx9VMblF11afxnHjcsYdIHQRh+MV5djPbFCA=="],
 
@@ -504,6 +494,16 @@
     "@tanstack/react-virtual": ["@tanstack/react-virtual@3.14.9", "", { "dependencies": { "@tanstack/virtual-core": "3.17.7" }, "peerDependencies": { "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0", "react-dom": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0" } }, "sha512-qZyr0FZDP8rDC4WBhsryIZmAd9bveJvFGUJJtskWaew6/0dTRS6wZxnR6VQ5bY2KwL3LjerrHqQLk3a0GKcPXQ=="],
 
     "@tanstack/virtual-core": ["@tanstack/virtual-core@3.17.7", "", {}, "sha512-bp+v10y65sp2H7WpWfIMyxTNfl8ZVfxFTLRjPIFRryi6FV/J33z4IS53WO4pTk36KlvJ4iLiQz+oaydDC1xbcA=="],
+
+    "@toolward/core": ["@toolward/core@workspace:packages/core"],
+
+    "@toolward/dashboard": ["@toolward/dashboard@workspace:apps/dashboard"],
+
+    "@toolward/demo-video": ["@toolward/demo-video@workspace:apps/demo-video"],
+
+    "@toolward/evals": ["@toolward/evals@workspace:packages/evals"],
+
+    "@toolward/server": ["@toolward/server@workspace:apps/server"],
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.10.5", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA=="],
 
@@ -825,8 +825,6 @@
 
     "math-intrinsics": ["math-intrinsics@1.1.0", "", {}, "sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g=="],
 
-    "mcpgate": ["mcpgate@workspace:packages/cli"],
-
     "media-typer": ["media-typer@1.1.1", "", {}, "sha512-yz3xRaG20c6/BOzvYoDaGtPmGscs7YivItZEEqe6GbwNfHuxu9YNmvnEkMzKldAGY4/80pRcQRZSEnhquk9XuQ=="],
 
     "mediabunny": ["mediabunny@1.66.8", "", { "dependencies": { "@types/dom-mediacapture-transform": "^0.1.11", "@types/dom-webcodecs": "0.1.13" } }, "sha512-/1FZuI/nWLOxvDSNTyTh5dYaVenQvAzfBm3c+jkVCiaPeuR1rSoEKS5plM8l8cJxp2TLD3BhNNtYVp4lHkh4Og=="],
@@ -1002,6 +1000,8 @@
     "to-fast-properties": ["to-fast-properties@2.0.0", "", {}, "sha512-/OaKK0xYrs3DmxRYqL/yDc+FxFUVYhDlXMhRmv3z915w2HF1tnN1omB354j8VUGO/hbRzyD6Y3sA7v7GS/ceog=="],
 
     "toidentifier": ["toidentifier@1.0.1", "", {}, "sha512-o5sSPKEkg/DIQNmH43V0/uerLrpzVedkUh8tGNvaeXpfpuwjKenlSox/2O/BTlZUtEe+JG7s5YhEz608PlAHRA=="],
+
+    "toolward": ["toolward@workspace:packages/cli"],
 
     "tslib": ["tslib@2.9.1", "", {}, "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="],
 

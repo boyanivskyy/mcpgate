@@ -9,7 +9,7 @@ import {
   WasmCodeSandbox,
   estimateJsonTokens,
   estimateTokens,
-} from '@mcpgate/core';
+} from '@toolward/core';
 import { createConnectedMockSuite } from './mock-servers';
 import { buildEvaluationTasks, type EvalTask, type EvalTaskCategory } from './tasks';
 

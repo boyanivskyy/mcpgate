@@ -11,7 +11,7 @@ import {
   redactSecrets,
   replayTraceOffline,
   type McpgateConfig,
-} from '@mcpgate/core';
+} from '@toolward/core';
 import { createConnectedMockSuite } from './mock-servers';
 import { buildEvaluationTasks } from './tasks';
 

@@ -1,9 +1,9 @@
 {
-  "name": "mcpgate",
+  "name": "toolward",
   "version": "0.1.0",
-  "private": true,
+  "description": "Wasm Code-Mode MCP Gateway & Runtime Lethal Trifecta Firewall for MCP servers and CLI plugins",
   "bin": {
-    "mcpgate": "./src/index.ts"
+    "toolward": "./src/index.ts"
   },
   "type": "module",
   "exports": {
@@ -14,7 +14,7 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@mcpgate/core": "workspace:*",
+    "@toolward/core": "workspace:*",
     "commander": "^15.0.0"
   }
 }

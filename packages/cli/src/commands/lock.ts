@@ -13,7 +13,7 @@ import {
   verifyLockfile,
   type McpgateConfig,
   type ToolRecord,
-} from '@mcpgate/core';
+} from '@toolward/core';
 
 export interface LockCommandCliOptions {
   config?: string;

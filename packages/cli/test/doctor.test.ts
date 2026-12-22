@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import type { DoctorReport } from '@mcpgate/core';
+import type { DoctorReport } from '@toolward/core';
 import { formatDoctorReport } from '../src/commands/doctor';
 
 describe('mcpgate doctor CLI', () => {

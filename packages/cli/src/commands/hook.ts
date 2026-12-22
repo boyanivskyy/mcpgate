@@ -1,4 +1,4 @@
-import { SQLiteStorageAdapter, evaluateHarnessHook, type HookHarness } from '@mcpgate/core';
+import { SQLiteStorageAdapter, evaluateHarnessHook, type HookHarness } from '@toolward/core';
 
 export interface HookEvaluateCliOptions {
   harness?: HookHarness;

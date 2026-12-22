@@ -11,7 +11,7 @@ import {
   UpstreamGatewayServer,
   createLockfileFromTools,
   parseMcpgateConfig,
-} from '@mcpgate/core';
+} from '@toolward/core';
 import { createGatewayHttpApp } from '../src/index';
 
 describe('Hono Gateway Server (/mcp, /api/*, /api/stream SSE, HITL approval)', () => {

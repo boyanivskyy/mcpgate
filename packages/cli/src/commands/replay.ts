@@ -5,7 +5,7 @@ import {
   loadMcpgateConfig,
   parseMcpgateConfig,
   replayTraceOffline,
-} from '@mcpgate/core';
+} from '@toolward/core';
 
 export interface ReplayCommandCliOptions {
   db: string;

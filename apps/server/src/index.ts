@@ -16,7 +16,7 @@ import {
   replayTraceOffline,
   verifyLockfile,
   type McpgateConfig,
-} from '@mcpgate/core';
+} from '@toolward/core';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { streamSSE } from 'hono/streaming';
@@ -347,7 +347,9 @@ async function resolveStartupConfig(configPath?: string): Promise<{
     return { config, sourceDir: dirname(resolved) };
   }
 
-  const defaultPath = resolve('mcpgate.config.json');
+  const defaultPath = existsSync(resolve('toolward.config.json'))
+    ? resolve('toolward.config.json')
+    : resolve('mcpgate.config.json');
   if (existsSync(defaultPath)) {
     return {
       config: await loadMcpgateConfig(defaultPath),
@@ -359,10 +361,14 @@ async function resolveStartupConfig(configPath?: string): Promise<{
 }
 
 if (import.meta.main) {
-  const port = Number(process.env.MCPGATE_PORT ?? '4310');
-  const { config, sourceDir } = await resolveStartupConfig(process.env.MCPGATE_CONFIG);
-  const dbPath = process.env.MCPGATE_DB ?? config.storage.path;
-  const lockfile = await loadLockfile(join(sourceDir, 'mcpgate.lock.json'));
+  const port = Number(process.env.TOOLWARD_PORT ?? process.env.MCPGATE_PORT ?? '4310');
+  const { config, sourceDir } = await resolveStartupConfig(
+    process.env.TOOLWARD_CONFIG ?? process.env.MCPGATE_CONFIG,
+  );
+  const dbPath = process.env.TOOLWARD_DB ?? process.env.MCPGATE_DB ?? config.storage.path;
+  const lockfile =
+    (await loadLockfile(join(sourceDir, 'toolward.lock.json'))) ??
+    (await loadLockfile(join(sourceDir, 'mcpgate.lock.json')));
 
   const storage = new SQLiteStorageAdapter({ path: dbPath });
   const discoveryIndex = new BM25DiscoveryIndex({
@@ -382,7 +388,7 @@ if (import.meta.main) {
     traceStore: storage,
   });
 
-  const authToken = process.env.MCPGATE_AUTH_TOKEN;
+  const authToken = process.env.TOOLWARD_AUTH_TOKEN ?? process.env.MCPGATE_AUTH_TOKEN;
   const { app, close } = createGatewayHttpApp({ gateway, pool, config, authToken });
   const server = Bun.serve({
     port,
@@ -390,7 +396,7 @@ if (import.meta.main) {
     fetch: app.fetch,
   });
 
-  console.error(`[mcpgate] HTTP MCP & Dashboard listening on http://127.0.0.1:${server.port}`);
+  console.error(`[toolward] HTTP MCP & Dashboard listening on http://127.0.0.1:${server.port}`);
 
   const shutdown = async () => {
     server.stop(true);

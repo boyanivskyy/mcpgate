@@ -21,14 +21,14 @@ export interface ExportHarnessPluginResult {
   installHint: string;
 }
 
-const MCPGATE_SKILL_MD = `---
-name: mcpgate
-description: Progressive MCP discovery (.d.ts), QuickJS-NG WebAssembly Code Mode (run_code), SQLite @handle inspection, and runtime Lethal Trifecta governance via mcpgate.
+const TOOLWARD_SKILL_MD = `---
+name: toolward
+description: Progressive MCP discovery (.d.ts), QuickJS-NG WebAssembly Code Mode (run_code), SQLite @handle inspection, and runtime Lethal Trifecta governance via toolward.
 ---
 
-# mcpgate Workflow
+# toolward Workflow
 
-When using tools behind \`mcpgate\`:
+When using tools behind \`toolward\`:
 
 1. **Discover lazily:** Call \`discover({ query, format: "ts", limit: 5 })\` to receive compact TypeScript \`.d.ts\` signatures instead of verbose JSON Schemas.
 2. **Use \`run_code\` for multi-step workflows:** Whenever a task joins 2+ tools, paginates pages, or filters large logs/tables, write a concise TypeScript snippet in \`run_code\` calling \`await mcp.<server>.<tool>(args)\` so intermediate JSON stays inside the QuickJS-NG WebAssembly isolate and never bloats LLM context.
@@ -58,21 +58,21 @@ function buildCliLaunchParts(options: ExportHarnessPluginOptions): {
   }
 
   const bin = options.gatewayCommand ?? 'bunx';
-  const baseArgs = bin === 'mcpgate' ? [] : ['mcpgate'];
-  const shellPrefix = bin === 'mcpgate' ? 'mcpgate' : `${bin} mcpgate`;
+  const baseArgs = bin === 'toolward' ? [] : ['toolward'];
+  const shellPrefix = bin === 'toolward' ? 'toolward' : `${bin} toolward`;
   return { command: bin, baseArgs, shellPrefix };
 }
 
 /**
  * Exports a native, ready-to-enable plugin bundle for Antigravity, Claude Code, or Codex CLI
- * wiring both the mcpgate MCP server and the PreToolUse runtime hook firewall.
+ * wiring both the toolward MCP server and the PreToolUse runtime hook firewall.
  */
 export async function exportHarnessPlugin(
   options: ExportHarnessPluginOptions,
 ): Promise<ExportHarnessPluginResult> {
   const outDir = resolve(options.outputDir);
   const configPath = resolve(options.mcpgateConfigPath);
-  const dbPath = options.dbPath ? resolve(options.dbPath) : '.mcpgate/mcpgate.db';
+  const dbPath = options.dbPath ? resolve(options.dbPath) : '.toolward/toolward.db';
   const onViolation = options.onViolation ?? 'ask';
   const includeHooks = options.includeHooks ?? true;
   const { command, baseArgs, shellPrefix } = buildCliLaunchParts(options);
@@ -80,14 +80,14 @@ export async function exportHarnessPlugin(
 
   if (options.harness === 'antigravity') {
     const pluginManifest = {
-      name: 'mcpgate',
+      name: 'toolward',
       description:
         'Wasm Code-Mode MCP Gateway & Runtime Lethal Trifecta Firewall for MCP servers and CLI plugins.',
       repository: 'https://github.com/boyanivskyy/mcpgate',
     };
     const mcpConfig = {
       mcpServers: {
-        mcpgate: {
+        toolward: {
           command,
           args: [...baseArgs, 'start', '--config', configPath],
         },
@@ -103,13 +103,13 @@ export async function exportHarnessPlugin(
         join(outDir, 'mcp_config.json'),
         `${JSON.stringify(mcpConfig, null, 2)}\n`,
       ),
-      await writeTextFile(join(outDir, 'skills', 'mcpgate', 'SKILL.md'), MCPGATE_SKILL_MD),
+      await writeTextFile(join(outDir, 'skills', 'toolward', 'SKILL.md'), TOOLWARD_SKILL_MD),
     );
 
     if (includeHooks) {
       const hookCmd = `${shellPrefix} hook evaluate --harness antigravity --db ${JSON.stringify(dbPath)} --on-violation ${onViolation}`;
       const hooksJson = {
-        'mcpgate-runtime-firewall': {
+        'toolward-runtime-firewall': {
           enabled: true,
           PreToolUse: [
             {
@@ -134,20 +134,20 @@ export async function exportHarnessPlugin(
       harness: 'antigravity',
       outputDir: outDir,
       filesWritten,
-      installHint: `Copy or export directly into ~/.gemini/config/plugins/mcpgate (global) or .agents/plugins/mcpgate (workspace).`,
+      installHint: `Installed/ready for ~/.gemini/config/plugins/toolward (global) or .agents/plugins/toolward (workspace).`,
     };
   }
 
   if (options.harness === 'claude') {
     const pluginManifest = {
-      name: 'mcpgate',
+      name: 'toolward',
       version: '0.1.0',
       description:
         'Wasm Code-Mode MCP Gateway & Runtime Lethal Trifecta Firewall for Claude Code MCP servers and Bash/CLI plugins.',
     };
     const mcpConfig = {
       mcpServers: {
-        mcpgate: {
+        toolward: {
           command,
           args: [...baseArgs, 'start', '--config', configPath],
         },
@@ -160,7 +160,7 @@ export async function exportHarnessPlugin(
         `${JSON.stringify(pluginManifest, null, 2)}\n`,
       ),
       await writeTextFile(join(outDir, '.mcp.json'), `${JSON.stringify(mcpConfig, null, 2)}\n`),
-      await writeTextFile(join(outDir, 'skills', 'mcpgate', 'SKILL.md'), MCPGATE_SKILL_MD),
+      await writeTextFile(join(outDir, 'skills', 'toolward', 'SKILL.md'), TOOLWARD_SKILL_MD),
     );
 
     if (includeHooks) {
@@ -200,7 +200,7 @@ export async function exportHarnessPlugin(
   // Codex CLI TOML snippet
   const startArgs = [...baseArgs, 'start', '--config', configPath];
   const argsToml = startArgs.map((arg) => JSON.stringify(arg)).join(', ');
-  const codexToml = `# Paste into ~/.codex/config.toml\n[mcp_servers.mcpgate]\ncommand = ${JSON.stringify(command)}\nargs = [${argsToml}]\n`;
+  const codexToml = `# Paste into ~/.codex/config.toml\n[mcp_servers.toolward]\ncommand = ${JSON.stringify(command)}\nargs = [${argsToml}]\n`;
   filesWritten.push(await writeTextFile(join(outDir, 'codex-mcp-snippet.toml'), codexToml));
 
   return {

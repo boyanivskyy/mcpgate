@@ -4,6 +4,7 @@ export * from './config/loader';
 export * from './config/installer';
 export * from './config/lockfile';
 export * from './config/plugin-export';
+export * from './config/setup';
 export * from './storage/adapter';
 export * from './storage/sqlite';
 export * from './sandbox/executor';

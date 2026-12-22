@@ -87,6 +87,7 @@ function getDefaultConfigCandidates(
   const candidates: ConfigCandidate[] = [
     { client: 'Project .mcp.json', path: join(cwd, '.mcp.json') },
     { client: 'Project Cursor', path: join(cwd, '.cursor', 'mcp.json') },
+    { client: 'toolward', path: join(cwd, 'toolward.config.json') },
     { client: 'mcpgate', path: join(cwd, 'mcpgate.config.json') },
     { client: 'Claude Code', path: join(homeDir, '.claude.json') },
     {

@@ -1,5 +1,5 @@
 {
-  "name": "@mcpgate/evals",
+  "name": "@toolward/evals",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,8 +12,8 @@
     "eval": "bun run src/cli.ts"
   },
   "dependencies": {
-    "@mcpgate/core": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.30.0",
+    "@toolward/core": "workspace:*",
     "zod": "^4.6.2"
   }
 }

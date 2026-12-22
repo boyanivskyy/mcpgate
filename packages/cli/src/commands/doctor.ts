@@ -1,4 +1,4 @@
-import { runDoctorAudit, type DoctorAuditOptions, type DoctorReport } from '@mcpgate/core';
+import { runDoctorAudit, type DoctorAuditOptions, type DoctorReport } from '@toolward/core';
 
 function formatUsd(amount: number): string {
   if (amount < 0.01 && amount > 0) {

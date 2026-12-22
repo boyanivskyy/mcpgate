@@ -109,7 +109,7 @@ export function App() {
           <div>
             <div className="flex items-center gap-3">
               <span className="font-mono-code rounded border border-[#10F29A]/40 bg-[#10F29A]/10 px-2 py-0.5 text-xs font-semibold text-[#10F29A]">
-                mcpgate
+                toolward
               </span>
               <h1 className="text-xl font-bold tracking-tight text-[#E6EDF3]">
                 Wasm Code-Mode &amp; Toxic-Flow Telemetry

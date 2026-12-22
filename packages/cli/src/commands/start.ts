@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import {
   BM25DiscoveryIndex,
   DownstreamPool,
@@ -10,7 +11,7 @@ import {
   parseExternalMcpServers,
   parseMcpgateConfig,
   type McpgateConfig,
-} from '@mcpgate/core';
+} from '@toolward/core';
 import { readFile } from 'node:fs/promises';
 
 export interface StartCommandCliOptions {
@@ -37,6 +38,22 @@ async function resolveGatewayConfig(
     };
   }
 
+  const defaultToolwardPath = resolve('toolward.config.json');
+  if (existsSync(defaultToolwardPath)) {
+    return {
+      config: await loadMcpgateConfig(defaultToolwardPath),
+      sourcePath: defaultToolwardPath,
+    };
+  }
+
+  const homeToolwardPath = join(homedir(), '.toolward', 'toolward.config.json');
+  if (existsSync(homeToolwardPath)) {
+    return {
+      config: await loadMcpgateConfig(homeToolwardPath),
+      sourcePath: homeToolwardPath,
+    };
+  }
+
   const defaultGatePath = resolve('mcpgate.config.json');
   if (existsSync(defaultGatePath)) {
     return {
@@ -55,7 +72,7 @@ async function resolveGatewayConfig(
   }
 
   throw new Error(
-    'No mcpgate.config.json or .mcp.json found. Pass --config <path> or run `mcpgate install` first.',
+    'No toolward.config.json found. Run `toolward setup` first or pass --config <path>.',
   );
 }
 

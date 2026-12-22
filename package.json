@@ -1,5 +1,5 @@
 {
-  "name": "mcpgate-workspace",
+  "name": "toolward-workspace",
   "private": true,
   "workspaces": [
     "packages/*",
@@ -7,18 +7,22 @@
   ],
   "type": "module",
   "scripts": {
+    "setup": "bun run packages/cli/src/index.ts setup",
+    "status": "bun run packages/cli/src/index.ts status",
+    "ui": "bun run packages/cli/src/index.ts ui",
+    "undo": "bun run packages/cli/src/index.ts undo",
+    "doctor": "bun run packages/cli/src/index.ts doctor",
+    "eval": "bun run packages/evals/src/cli.ts",
     "format": "oxfmt . --write",
     "format:check": "oxfmt . --check",
     "lint": "oxlint . --deny-warnings",
     "lint:fix": "oxlint . --fix",
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun test",
-    "build:dashboard": "bun run --filter @mcpgate/dashboard build",
+    "build:dashboard": "bun run --filter @toolward/dashboard build",
     "dev:server": "bun run apps/server/src/index.ts",
-    "doctor": "bun run packages/cli/src/index.ts doctor",
-    "eval": "bun run packages/evals/src/cli.ts",
-    "video:studio": "bun run --filter @mcpgate/demo-video studio",
-    "video:render": "bun run --filter @mcpgate/demo-video render"
+    "video:studio": "bun run --filter @toolward/demo-video studio",
+    "video:render": "bun run --filter @toolward/demo-video render"
   },
   "devDependencies": {
     "@types/bun": "^1.3.10",
