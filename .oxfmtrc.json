@@ -1,5 +1,11 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "ignorePatterns": ["bun.lock", "dist/**", "AGENTS.md", "docs/BLUEPRINT.md"],
+  "ignorePatterns": [
+    "bun.lock",
+    "dist/**",
+    "apps/demo-video/out/**",
+    "AGENTS.md",
+    "docs/BLUEPRINT.md"
+  ],
   "singleQuote": true
 }

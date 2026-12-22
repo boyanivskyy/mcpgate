@@ -1,0 +1,23 @@
+{
+  "name": "@mcpgate/demo-video",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts McpgateDemo out/mcpgate-demo.mp4 --codec=h264",
+    "render:still": "remotion still src/index.ts McpgateDemo out/thumbnail.png --frame=50",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.286",
+    "@remotion/transitions": "^4.0.286",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "remotion": "^4.0.286"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0"
+  }
+}
