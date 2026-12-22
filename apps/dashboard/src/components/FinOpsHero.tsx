@@ -35,7 +35,7 @@ export function FinOpsHero({ metrics }: FinOpsHeroProps) {
         </div>
         <div className="mt-3 flex items-baseline gap-3">
           <span className="font-mono-code text-4xl font-semibold tracking-tight text-[#10F29A]">
-            -{pct.toFixed(1)}%
+            {pct > 0 ? `-${pct.toFixed(1)}%` : '0%'}
           </span>
           <span className="font-mono-code text-xs text-[#9BA7B8]">
             {fmt(baseline)} → {fmt(exposed)} tok/turn

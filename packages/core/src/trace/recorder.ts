@@ -236,6 +236,49 @@ export class TraceRecorder {
     };
   }
 
+  /**
+   * Computes metrics aggregated across persisted store events (including other stdio/hook processes
+   * writing to the same SQLite database).
+   */
+  async getAggregatedMetrics(limit = 500): Promise<GatewayMetricsSnapshot> {
+    const events = await this.store.listRecentEvents(limit);
+    if (events.length === 0) {
+      return this.getMetrics();
+    }
+
+    let discoverCalls = 0;
+    let codeModeCalls = 0;
+    let directToolCalls = 0;
+    let inspectHandleCalls = 0;
+    let blockedThreats = 0;
+    let intermediateTokensSaved = 0;
+    let offloadTokensSaved = 0;
+    const durations: number[] = [];
+
+    for (const event of events) {
+      if (event.kind === 'discover') discoverCalls += 1;
+      if (event.kind === 'run_code') codeModeCalls += 1;
+      if (event.kind === 'call_tool' || event.kind === 'pinned_tool') directToolCalls += 1;
+      if (event.kind === 'inspect_handle') inspectHandleCalls += 1;
+      if (event.kind === 'policy_block') blockedThreats += 1;
+      intermediateTokensSaved += event.tokensSaved;
+      offloadTokensSaved += event.offloadTokensSaved;
+      durations.push(event.durationMs);
+    }
+
+    return {
+      totalEvents: events.length,
+      discoverCalls,
+      codeModeCalls,
+      directToolCalls,
+      inspectHandleCalls,
+      blockedThreats,
+      intermediateTokensSaved,
+      offloadTokensSaved,
+      p95DurationMs: computeP95(durations),
+    };
+  }
+
   getStore(): TraceStore {
     return this.store;
   }

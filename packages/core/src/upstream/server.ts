@@ -485,9 +485,10 @@ export class UpstreamGatewayServer {
   }
 
   async getFinOpsSnapshot(): Promise<FinOpsSnapshot> {
-    const [totalTools, baselineSchemaTokens] = await Promise.all([
+    const [totalTools, baselineSchemaTokens, aggregatedMetrics] = await Promise.all([
       this.discoveryIndex.getTotalToolCount(),
       this.discoveryIndex.getTotalSchemaTokens(),
+      this.traceRecorder.getAggregatedMetrics(),
     ]);
     const exposedSchemaTokens = this.getExposedSchemaTokens();
     const schemaTokensSaved = Math.max(0, baselineSchemaTokens - exposedSchemaTokens);
@@ -505,7 +506,7 @@ export class UpstreamGatewayServer {
       schemaTokensSaved,
       schemaSavingsPercent,
       pendingApprovals: this.hitlCoordinator.queue.listPending().length,
-      metrics: this.traceRecorder.getMetrics(),
+      metrics: aggregatedMetrics,
       servers: this.pool.getStatuses(),
     };
   }

@@ -245,6 +245,8 @@ export function createGatewayHttpApp(options: GatewayHttpAppOptions): GatewayHtt
         gateway.getTraceRecorder().getStore().listRecentEvents(30),
       ]);
 
+      const seenEventIds = new Set(recentEvents.map((e) => e.id));
+
       await stream.writeSSE({
         event: 'init',
         data: JSON.stringify({
@@ -255,6 +257,7 @@ export function createGatewayHttpApp(options: GatewayHttpAppOptions): GatewayHtt
       });
 
       const unsubTrace = gateway.getTraceRecorder().subscribe((event) => {
+        seenEventIds.add(event.id);
         void (async () => {
           const nextMetrics = await gateway.getFinOpsSnapshot();
           await stream.writeSSE({
@@ -274,6 +277,27 @@ export function createGatewayHttpApp(options: GatewayHttpAppOptions): GatewayHtt
         });
       });
 
+      // Poll shared SQLite store every 2s so stdio gateway & PreToolUse hook processes stream live into the UI.
+      const dbSyncInterval = setInterval(() => {
+        void (async () => {
+          try {
+            const latest = await gateway.getTraceRecorder().getStore().listRecentEvents(30);
+            const unseen = latest.filter((ev) => !seenEventIds.has(ev.id)).toReversed();
+            if (unseen.length === 0) return;
+            const nextMetrics = await gateway.getFinOpsSnapshot();
+            for (const ev of unseen) {
+              seenEventIds.add(ev.id);
+              await stream.writeSSE({
+                event: 'trace_event',
+                data: JSON.stringify({ event: ev, metrics: nextMetrics }),
+              });
+            }
+          } catch {
+            clearInterval(dbSyncInterval);
+          }
+        })();
+      }, 2000);
+
       const heartbeat = setInterval(() => {
         void stream.writeSSE({
           event: 'ping',
@@ -283,6 +307,7 @@ export function createGatewayHttpApp(options: GatewayHttpAppOptions): GatewayHtt
 
       await new Promise<void>((resolveAbort) => {
         stream.onAbort(() => {
+          clearInterval(dbSyncInterval);
           clearInterval(heartbeat);
           unsubTrace();
           unsubApproval();

@@ -69,7 +69,7 @@ export function SecurityReplayPanel({ lockfile, traces, onReplayTrace }: Securit
           <p className="mt-2.5 font-mono-code text-xs text-[#7D899B]">
             {lockfile?.locked
               ? `${lockfile.unchanged?.length ?? 0} locked tool schemas match SHA-256 digests.`
-              : 'Run `mcpgate lock approve` to pin tool schema digests.'}
+              : 'Run `toolward lock approve` to pin tool schema digests.'}
           </p>
         )}
       </section>

@@ -274,7 +274,8 @@ export async function evaluateHarnessHook(
   const onViolation = options.onViolation ?? 'ask';
   const blockOutboundSecrets = options.blockOutboundSecrets ?? true;
 
-  const { sourceLabel, capabilities } = classifyHookInvocation(invocation);
+  const { sourceLabel: rawSourceLabel, capabilities } = classifyHookInvocation(invocation);
+  const sourceLabel = redactSecrets(rawSourceLabel).value;
 
   // Only gate on PreToolUse; PostToolUse returns clean empty {}
   if (invocation.eventName !== 'PreToolUse') {
