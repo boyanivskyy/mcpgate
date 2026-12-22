@@ -165,16 +165,26 @@ bun run dev:server
 
 ## CLI Reference
 
-| Command                                                       | Description                                                                                                                              |
-| :------------------------------------------------------------ | :--------------------------------------------------------------------------------------------------------------------------------------- |
-| `mcpgate doctor [--config <path>] [--json]`                   | Read-only audit of local Claude Code / Cursor MCP configs (token waste, cost/turn, plaintext secrets, poisoning, Lethal Trifecta graph). |
-| `mcpgate install --target <claude\|cursor> [--config <path>]` | Safely backs up existing client config, migrates servers to `mcpgate.config.json`, and rewires the client to `mcpgate start`.            |
-| `mcpgate restore --target <claude\|cursor>`                   | Reverts the client configuration from the latest backup snapshot.                                                                        |
-| `mcpgate start [--config <path>] [--lockfile <path>]`         | Starts the upstream MCP gateway over clean `stdio` JSON-RPC (`stderr` diagnostics only).                                                 |
-| `mcpgate lock approve [--config <path>] [--lockfile <path>]`  | Connects downstream servers, hashes all tool descriptions/schemas (SHA-256), and writes `mcpgate.lock.json`.                             |
-| `mcpgate lock verify [--config <path>] [--lockfile <path>]`   | Verifies live downstream schemas against `mcpgate.lock.json` (exits `1` on mutation/rug-pull).                                           |
-| `mcpgate lock diff [--config <path>] [--lockfile <path>]`     | Prints added, removed, and mutated tools against the approved lockfile.                                                                  |
-| `mcpgate replay --trace <id> [--db <path>] [--config <path>]` | Replays a recorded session trace deterministically offline against captured fixtures (exits `1` on regression).                          |
+| Command                                                                    | Description                                                                                                                                                                                               |
+| :------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mcpgate doctor [--config <paths...>] [--offline] [--json]`                | Read-only audit across Antigravity plugins, Claude Code plugins, Cursor, Codex CLI, and Claude Desktop (MCP schema tax, always-on rules, plaintext secrets, poisoning, and cross-plugin Lethal Trifecta). |
+| `mcpgate install --target <path> [--config <path>]`                        | Safely backs up an MCP client config (default `.mcp.json`), migrates servers to `mcpgate.config.json`, and rewires the client to `mcpgate start`.                                                         |
+| `mcpgate restore [--target <path>]`                                        | Reverts the client configuration from the latest backup snapshot.                                                                                                                                         |
+| `mcpgate start [--config <path>] [--lockfile <path>]`                      | Starts the upstream MCP gateway over clean `stdio` JSON-RPC (`stderr` diagnostics only).                                                                                                                  |
+| `mcpgate lock approve [--config <path>] [--lockfile <path>]`               | Connects downstream servers, hashes all tool descriptions/schemas (SHA-256), and writes `mcpgate.lock.json`.                                                                                              |
+| `mcpgate lock verify [--config <path>] [--lockfile <path>]`                | Verifies live downstream schemas against `mcpgate.lock.json` (exits `1` on mutation/rug-pull).                                                                                                            |
+| `mcpgate lock diff [--config <path>] [--lockfile <path>]`                  | Prints added, removed, and mutated tools against the approved lockfile.                                                                                                                                   |
+| `mcpgate replay [traceId] [--list] [--db <path>]`                          | Replays a recorded session trace deterministically offline against captured fixtures (exits `1` on regression).                                                                                           |
+| `mcpgate hook evaluate [--harness antigravity\|claude] [--db <path>]`      | `PreToolUse` / `PostToolUse` runtime firewall for non-MCP CLI plugins (`gmail`, `gdrive`, `gh`, `psql`, `curl`) and shell tools with SQLite-persisted Lethal Trifecta taint & secret leak blocking.       |
+| `mcpgate plugin export --harness <antigravity\|claude\|codex> --out <dir>` | Exports a ready-to-enable native plugin bundle (`plugin.json`, `mcp_config.json`/`.mcp.json`, `hooks.json`, `SKILL.md`, or Codex TOML).                                                                   |
+
+### Remote ChatGPT Connector Mode
+
+Set `MCPGATE_AUTH_TOKEN` when starting `apps/server` to enforce timing-safe `Authorization: Bearer <token>` auth on `/mcp` and `/api/*`, then expose `https://<your-tunnel>/mcp` as a single Custom Connector in ChatGPT:
+
+```bash
+MCPGATE_AUTH_TOKEN=your-secret-token MCPGATE_CONFIG=mcpgate.config.json bun run dev:server
+```
 
 ---
 

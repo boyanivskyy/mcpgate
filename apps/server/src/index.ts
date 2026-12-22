@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
@@ -25,6 +26,8 @@ export interface GatewayHttpAppOptions {
   pool: DownstreamPool;
   config: McpgateConfig;
   dashboardDistDir?: string;
+  /** Optional Bearer token protecting `/mcp` and `/api/*` for remote connectors (e.g. ChatGPT) */
+  authToken?: string;
 }
 
 export interface GatewayHttpAppHandle {
@@ -47,6 +50,18 @@ const CONTENT_TYPES: Record<string, string> = {
   '.ico': 'image/x-icon',
 };
 
+function isAuthorizedBearer(authHeader: string | undefined, expectedToken: string): boolean {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return false;
+  }
+  const provided = Buffer.from(authHeader.slice('Bearer '.length));
+  const expected = Buffer.from(expectedToken);
+  if (provided.length !== expected.length) {
+    return false;
+  }
+  return timingSafeEqual(provided, expected);
+}
+
 /**
  * Builds the Hono HTTP application exposing:
  * - Streamable HTTP MCP endpoint (`/mcp`)
@@ -55,7 +70,7 @@ const CONTENT_TYPES: Record<string, string> = {
  * - Built React Dashboard static assets when present (`/*`)
  */
 export function createGatewayHttpApp(options: GatewayHttpAppOptions): GatewayHttpAppHandle {
-  const { gateway, pool, config } = options;
+  const { gateway, pool, config, authToken } = options;
   const app = new Hono();
   const sessions = new Map<string, HttpSessionEntry>();
 
@@ -77,6 +92,29 @@ export function createGatewayHttpApp(options: GatewayHttpAppOptions): GatewayHtt
       exposeHeaders: ['Mcp-Session-Id'],
     }),
   );
+
+  if (authToken && authToken.length > 0) {
+    const requireAuth = async (
+      c: {
+        req: { method: string; header: (name: string) => string | undefined };
+        json: (body: unknown, status?: 401) => Response;
+      },
+      next: () => Promise<void>,
+    ) => {
+      if (c.req.method === 'OPTIONS') {
+        await next();
+        return;
+      }
+      if (!isAuthorizedBearer(c.req.header('authorization'), authToken)) {
+        return c.json({ error: 'Unauthorized: missing or invalid Bearer token' }, 401);
+      }
+      await next();
+      return undefined;
+    };
+
+    app.use('/mcp', requireAuth);
+    app.use('/api/*', requireAuth);
+  }
 
   app.get('/health', (c) =>
     c.json({
@@ -344,7 +382,8 @@ if (import.meta.main) {
     traceStore: storage,
   });
 
-  const { app, close } = createGatewayHttpApp({ gateway, pool, config });
+  const authToken = process.env.MCPGATE_AUTH_TOKEN;
+  const { app, close } = createGatewayHttpApp({ gateway, pool, config, authToken });
   const server = Bun.serve({
     port,
     hostname: '127.0.0.1',

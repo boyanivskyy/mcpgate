@@ -235,6 +235,18 @@ export class SQLiteStorageAdapter implements StorageAdapter, PayloadHandleStore,
         ON trace_events(trace_id, timestamp_ms);
       CREATE INDEX IF NOT EXISTS idx_trace_events_timestamp
         ON trace_events(timestamp_ms DESC);
+
+      CREATE TABLE IF NOT EXISTS hook_taint_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id TEXT NOT NULL,
+        harness TEXT NOT NULL,
+        source_label TEXT NOT NULL,
+        tags_json TEXT NOT NULL,
+        timestamp_ms INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_hook_taint_session
+        ON hook_taint_events(session_id, timestamp_ms);
     `);
   }
 
@@ -553,6 +565,64 @@ export class SQLiteStorageAdapter implements StorageAdapter, PayloadHandleStore,
       )
       .all(limit) as Array<{ payload_json: string }>;
     return rows.map((r) => JSON.parse(r.payload_json) as TraceEventRecord);
+  }
+
+  recordHookTaint(entry: {
+    sessionId: string;
+    harness: string;
+    sourceLabel: string;
+    tags: CapabilityTag[];
+    timestampMs: number;
+  }): void {
+    this.db
+      .prepare(
+        `
+        INSERT INTO hook_taint_events (session_id, harness, source_label, tags_json, timestamp_ms)
+        VALUES (?, ?, ?, ?, ?)
+      `,
+      )
+      .run(
+        entry.sessionId,
+        entry.harness,
+        entry.sourceLabel,
+        JSON.stringify(entry.tags),
+        entry.timestampMs,
+      );
+  }
+
+  listHookTaint(
+    sessionId: string,
+    sinceTimestampMs: number,
+  ): Array<{
+    sourceLabel: string;
+    tags: CapabilityTag[];
+    timestampMs: number;
+  }> {
+    this.db.prepare('DELETE FROM hook_taint_events WHERE timestamp_ms <= ?').run(sinceTimestampMs);
+    const rows = this.db
+      .prepare(
+        `
+        SELECT source_label, tags_json, timestamp_ms
+        FROM hook_taint_events
+        WHERE session_id = ? AND timestamp_ms > ?
+        ORDER BY timestamp_ms ASC, id ASC
+      `,
+      )
+      .all(sessionId, sinceTimestampMs) as Array<{
+      source_label: string;
+      tags_json: string;
+      timestamp_ms: number;
+    }>;
+
+    return rows.map((row) => ({
+      sourceLabel: row.source_label,
+      tags: JSON.parse(row.tags_json) as CapabilityTag[],
+      timestampMs: row.timestamp_ms,
+    }));
+  }
+
+  clearHookTaint(sessionId: string): void {
+    this.db.prepare('DELETE FROM hook_taint_events WHERE session_id = ?').run(sessionId);
   }
 
   async close(): Promise<void> {

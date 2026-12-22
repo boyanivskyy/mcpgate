@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { Command } from 'commander';
 import { executeDoctorCommand, type DoctorCommandCliOptions } from './commands/doctor';
+import { executeHookEvaluateCommand, type HookEvaluateCliOptions } from './commands/hook';
 import {
   executeInstallCommand,
   executeRestoreCommand,
@@ -8,6 +9,7 @@ import {
   type RestoreCommandCliOptions,
 } from './commands/install';
 import { executeLockApprove, executeLockVerify, type LockCommandCliOptions } from './commands/lock';
+import { executePluginExportCommand, type PluginExportCliOptions } from './commands/plugin';
 import { executeReplayCommand, type ReplayCommandCliOptions } from './commands/replay';
 import { executeStartCommand, type StartCommandCliOptions } from './commands/start';
 
@@ -125,6 +127,40 @@ program
     if (!ok) {
       process.exitCode = 1;
     }
+  });
+
+const hookCmd = program
+  .command('hook')
+  .description('Runtime PreToolUse/PostToolUse firewall for Antigravity and Claude Code plugins');
+
+hookCmd
+  .command('evaluate')
+  .description('Read harness hook JSON on stdin and emit allow/deny/ask decision JSON on stdout')
+  .option('--harness <name>', 'Harness format (antigravity | claude); auto-detected by default')
+  .option('--db <path>', 'SQLite database path for cross-call session taint', '.mcpgate/mcpgate.db')
+  .option('--on-violation <action>', 'Action on Lethal Trifecta (ask | deny)', 'ask')
+  .option('--taint-ttl <seconds>', 'Sliding taint TTL in seconds', '900')
+  .action(async (options: HookEvaluateCliOptions) => {
+    await executeHookEvaluateCommand(options);
+  });
+
+const pluginCmd = program
+  .command('plugin')
+  .description('Export native mcpgate plugin bundles for Antigravity, Claude Code, and Codex CLI');
+
+pluginCmd
+  .command('export')
+  .description('Generate a ready-to-enable plugin bundle (MCP config + PreToolUse firewall hook)')
+  .requiredOption('--harness <name>', 'Target harness (antigravity | claude | codex)')
+  .requiredOption('-o, --out <dir>', 'Destination directory for exported plugin bundle')
+  .option('-c, --config <path>', 'Path to mcpgate.config.json', 'mcpgate.config.json')
+  .option('--db <path>', 'SQLite database path for hook taint persistence')
+  .option('--command <bin>', 'Gateway launcher command (default: bunx or bun with --local-cli)')
+  .option('--local-cli', 'Point exported plugin directly at this local mcpgate repo CLI')
+  .option('--on-violation <action>', 'Hook action on Lethal Trifecta (ask | deny)', 'ask')
+  .option('--no-hooks', 'Skip generating PreToolUse runtime firewall hooks')
+  .action(async (options: PluginExportCliOptions) => {
+    await executePluginExportCommand(options);
   });
 
 if (import.meta.main) {

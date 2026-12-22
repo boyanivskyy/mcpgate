@@ -234,4 +234,60 @@ describe('Hono Gateway Server (/mcp, /api/*, /api/stream SSE, HITL approval)', (
       await storage.close();
     }
   });
+
+  test('enforces Bearer token auth on /mcp and /api/* when authToken is configured (ChatGPT Remote Connector mode)', async () => {
+    const config = parseMcpgateConfig({ servers: {} });
+    const storage = new SQLiteStorageAdapter({ path: ':memory:' });
+    const discoveryIndex = new BM25DiscoveryIndex({ storage });
+    const pool = new DownstreamPool({ servers: {}, discoveryIndex });
+    const gateway = new UpstreamGatewayServer({
+      pool,
+      discoveryIndex,
+      config,
+      payloadStore: storage,
+      traceStore: storage,
+    });
+    const { app, close } = createGatewayHttpApp({
+      gateway,
+      pool,
+      config,
+      authToken: 'secret-remote-token-123',
+    });
+
+    try {
+      const health = await app.fetch(new Request('http://mcpgate.local/health'));
+      expect(health.status).toBe(200);
+
+      const unauthMetrics = await app.fetch(new Request('http://mcpgate.local/api/metrics'));
+      expect(unauthMetrics.status).toBe(401);
+
+      const wrongMetrics = await app.fetch(
+        new Request('http://mcpgate.local/api/metrics', {
+          headers: { Authorization: 'Bearer wrong-token' },
+        }),
+      );
+      expect(wrongMetrics.status).toBe(401);
+
+      const okMetrics = await app.fetch(
+        new Request('http://mcpgate.local/api/metrics', {
+          headers: { Authorization: 'Bearer secret-remote-token-123' },
+        }),
+      );
+      expect(okMetrics.status).toBe(200);
+
+      const unauthMcp = await app.fetch(
+        new Request('http://mcpgate.local/mcp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }),
+        }),
+      );
+      expect(unauthMcp.status).toBe(401);
+    } finally {
+      await close();
+      await gateway.close();
+      await pool.close();
+      await storage.close();
+    }
+  });
 });

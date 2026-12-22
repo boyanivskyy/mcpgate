@@ -15,6 +15,11 @@ import {
   type LethalTrifectaSummary,
   type SecretConfigFinding,
 } from '../security/scanner';
+import {
+  scanHarnessPluginsAndRules,
+  type PluginAuditEntry,
+  type RuleFileAuditEntry,
+} from './plugins';
 import type { PoisoningFinding, ToolRecord } from '../types';
 
 export interface DiscoveredConfigSource {
@@ -41,6 +46,7 @@ export interface DoctorAuditOptions {
   platform?: NodeJS.Platform;
   configPaths?: string[];
   offline?: boolean;
+  includePlugins?: boolean;
   timeoutMs?: number;
   inputRatePerMillionUsd?: number;
   transportFactory?: DownstreamTransportFactory;
@@ -48,6 +54,10 @@ export interface DoctorAuditOptions {
 
 export interface DoctorReport {
   configFilesScanned: Array<{ client: string; path: string; serverCount: number }>;
+  emptyOrMissingConfigs: string[];
+  plugins: PluginAuditEntry[];
+  ruleFiles: RuleFileAuditEntry[];
+  alwaysOnRuleTokens: number;
   servers: DoctorServerAudit[];
   totalTools: number;
   baselineSchemaTokens: number;
@@ -84,6 +94,7 @@ function getDefaultConfigCandidates(
       path: join(homeDir, '.claude', 'settings.json'),
     },
     { client: 'Cursor', path: join(homeDir, '.cursor', 'mcp.json') },
+    { client: 'Antigravity', path: join(homeDir, '.gemini', 'config', 'mcp_config.json') },
   ];
 
   if (platform === 'darwin') {
@@ -199,12 +210,45 @@ export async function discoverLocalMcpConfigs(
 export async function runDoctorAudit(options: DoctorAuditOptions = {}): Promise<DoctorReport> {
   const rate = options.inputRatePerMillionUsd ?? 3.0;
   const timeoutMs = options.timeoutMs ?? 5000;
+  const cwd = options.cwd ?? process.cwd();
+  const homeDir = options.homeDir ?? homedir();
   const sources = await discoverLocalMcpConfigs(options);
+
+  const emptyOrMissingConfigs: string[] = [];
+  if (options.configPaths?.length) {
+    const foundPaths = new Set(sources.map((s) => resolve(s.path)));
+    for (const rawPath of options.configPaths) {
+      const normalized = resolve(cwd, rawPath);
+      if (!foundPaths.has(normalized)) {
+        emptyOrMissingConfigs.push(normalized);
+      }
+    }
+  }
+
+  const shouldScanPlugins = options.includePlugins ?? !options.configPaths?.length;
+  const harnessScan = shouldScanPlugins
+    ? await scanHarnessPluginsAndRules({ cwd, homeDir })
+    : {
+        plugins: [] as PluginAuditEntry[],
+        pluginMcpSources: [],
+        ruleFiles: [] as RuleFileAuditEntry[],
+        totalAlwaysOnRuleTokens: 0,
+        codexServers: { servers: {} as Record<string, ServerConfig> },
+      };
+
+  const allSources: DiscoveredConfigSource[] = [...sources, ...harnessScan.pluginMcpSources];
+  if (harnessScan.codexServers.path && Object.keys(harnessScan.codexServers.servers).length > 0) {
+    allSources.push({
+      client: 'Codex CLI',
+      path: harnessScan.codexServers.path,
+      servers: harnessScan.codexServers.servers,
+    });
+  }
 
   const mergedServers: Record<string, ServerConfig> = {};
   const serverOrigin = new Map<string, { client: string; path: string }>();
 
-  for (const source of sources) {
+  for (const source of allSources) {
     for (const [name, config] of Object.entries(source.servers)) {
       if (name in mergedServers) {
         continue;
@@ -294,15 +338,38 @@ export async function runDoctorAudit(options: DoctorAuditOptions = {}): Promise<
     const mcpgateCostPerTurnUsd = (effectiveUpfrontTokens / 1_000_000) * rate;
     const savedPerTurnUsd = Math.max(0, baselineCostPerTurnUsd - mcpgateCostPerTurnUsd);
 
-    const poisoningFindings = scanToolsForPoisoning(liveTools);
-    const lethalTrifecta = analyzeLethalTrifecta(liveTools, mergedServers);
+    const pluginPoisoningFindings = harnessScan.plugins.flatMap((p) => p.poisoningFindings);
+    const poisoningFindings = [...scanToolsForPoisoning(liveTools), ...pluginPoisoningFindings];
+
+    // Combine MCP server capabilities with enabled CLI-backed plugin capabilities for cross-plugin Trifecta analysis
+    const trifectaServers: Record<string, ServerConfig> = { ...mergedServers };
+    for (const plugin of harnessScan.plugins) {
+      if (!plugin.enabled || plugin.capabilities.length === 0) continue;
+      const key = `plugin:${plugin.harness}/${plugin.name}`;
+      if (!(key in trifectaServers)) {
+        trifectaServers[key] = {
+          transport: 'stdio',
+          command: plugin.name,
+          args: [],
+          env: {},
+          enabled: true,
+          capabilities: { defaultTags: plugin.capabilities, toolTags: {} },
+          policies: { default: 'allow' },
+        };
+      }
+    }
+    const lethalTrifecta = analyzeLethalTrifecta(liveTools, trifectaServers);
 
     return {
-      configFilesScanned: sources.map((s) => ({
+      configFilesScanned: allSources.map((s) => ({
         client: s.client,
         path: s.path,
         serverCount: Object.keys(s.servers).length,
       })),
+      emptyOrMissingConfigs,
+      plugins: harnessScan.plugins,
+      ruleFiles: harnessScan.ruleFiles,
+      alwaysOnRuleTokens: harnessScan.totalAlwaysOnRuleTokens,
       servers: serverAudits,
       totalTools: liveTools.length,
       baselineSchemaTokens,

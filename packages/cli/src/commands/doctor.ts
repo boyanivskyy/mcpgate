@@ -20,17 +20,55 @@ export function formatDoctorReport(report: DoctorReport): string {
   lines.push('mcpgate doctor — Read-Only MCP Context & Security X-Ray');
   lines.push('==========================================================');
 
-  if (report.configFilesScanned.length === 0) {
+  if (
+    report.configFilesScanned.length === 0 &&
+    report.plugins.length === 0 &&
+    report.ruleFiles.length === 0
+  ) {
+    if (report.emptyOrMissingConfigs.length > 0) {
+      lines.push(
+        `Specified config file(s) are empty, missing, or define 0 MCP servers: ${report.emptyOrMissingConfigs.join(', ')}`,
+      );
+      return lines.join('\n');
+    }
     lines.push(
-      'No local MCP client configs found (.mcp.json, ~/.claude.json, ~/.cursor/mcp.json, Claude Desktop).',
+      'No local MCP client configs or harness plugins found (.mcp.json, ~/.claude.json, ~/.cursor/mcp.json, ~/.gemini/config/mcp_config.json, ~/.codex/config.toml, Claude Desktop).',
     );
     return lines.join('\n');
   }
 
+  if (report.emptyOrMissingConfigs.length > 0) {
+    lines.push('');
+    lines.push(
+      `Note: empty or 0-server config(s) skipped: ${report.emptyOrMissingConfigs.join(', ')}`,
+    );
+  }
+
   lines.push('');
-  lines.push('1. Discovered Configs (read-only)');
-  for (const cfg of report.configFilesScanned) {
-    lines.push(`   • ${cfg.client}: ${cfg.path} (${cfg.serverCount} server(s))`);
+  lines.push('1. Discovered MCP Configs (read-only)');
+  if (report.configFilesScanned.length === 0) {
+    lines.push('   • No MCP servers configured yet');
+  } else {
+    for (const cfg of report.configFilesScanned) {
+      lines.push(`   • ${cfg.client}: ${cfg.path} (${cfg.serverCount} server(s))`);
+    }
+  }
+
+  if (report.plugins.length > 0 || report.ruleFiles.length > 0) {
+    lines.push('');
+    lines.push('1b. Installed Harness Plugins & Always-On Context');
+    for (const plugin of report.plugins) {
+      const state = plugin.enabled ? 'enabled' : 'disabled';
+      const caps = plugin.capabilities.length > 0 ? ` [${plugin.capabilities.join(', ')}]` : '';
+      lines.push(
+        `   • [${plugin.harness}] ${plugin.name} (${state}) -> ${plugin.mcpServerCount} MCP(s), ${plugin.skillCount} skill(s), ${plugin.hookCount} hook(s), ${formatNumber(plugin.ruleTokens + plugin.skillHeaderTokens)} ctx tokens${caps}`,
+      );
+    }
+    if (report.ruleFiles.length > 0) {
+      lines.push(
+        `   • Always-on rule files: ${report.ruleFiles.length} file(s), ${formatNumber(report.alwaysOnRuleTokens)} total always-on tokens (rules + plugin skill headers)`,
+      );
+    }
   }
 
   lines.push('');
