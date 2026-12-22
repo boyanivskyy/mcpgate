@@ -55,11 +55,21 @@
       "name": "toolward",
       "version": "0.1.0",
       "bin": {
-        "toolward": "./src/index.ts",
+        "toolward": "./dist/cli.js",
       },
       "dependencies": {
-        "@toolward/core": "workspace:*",
+        "@jitl/quickjs-ng-wasmfile-release-sync": "^0.32.0",
+        "@modelcontextprotocol/sdk": "^1.30.0",
+        "ajv": "^8.17.1",
+        "ajv-formats": "^3.0.1",
         "commander": "^15.0.0",
+        "hono": "^4.13.7",
+        "quickjs-emscripten-core": "^0.32.0",
+        "zod": "^4.6.2",
+      },
+      "devDependencies": {
+        "@toolward/core": "workspace:*",
+        "@toolward/server": "workspace:*",
       },
     },
     "packages/core": {

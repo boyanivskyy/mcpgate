@@ -3,6 +3,8 @@
   "ignorePatterns": [
     "bun.lock",
     "dist/**",
+    "packages/cli/dist/**",
+    "packages/cli/README.md",
     "apps/demo-video/out/**",
     "AGENTS.md",
     "docs/BLUEPRINT.md"

@@ -31,8 +31,10 @@ jobs:
       - name: Format check
         run: bun run format:check
 
-      - name: Build dashboard
-        run: bun run build:dashboard
+      - name: Build dashboard & npm CLI bundle
+        run: |
+          bun run build:dashboard
+          bun run build:cli
 
       - name: Run test suite
         run: bun test

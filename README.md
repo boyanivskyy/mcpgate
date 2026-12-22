@@ -8,26 +8,33 @@
 
 ## 1-Command Setup (30 Seconds)
 
+Requires [Bun](https://bun.sh) `>= 1.3` (uses built-in `bun:sqlite` WAL/FTS5 and `Bun.Transpiler`).
+
+### Option A — Install from npm (Recommended)
+
+```bash
+# Install globally (or run directly with `bunx toolward ...`):
+bun add -g toolward
+
+toolward setup         # Auto-detects Antigravity, Claude Code, Cursor & Codex (preview: --dry-run)
+toolward status        # Active harnesses, protected plugins/MCPs, blocks & token savings
+toolward ui            # Opens the live FinOps & HITL Telemetry Dashboard
+toolward undo          # Cleanly removes plugins/hooks & restores all backups
+```
+
+### Option B — Run from Source
+
 ```bash
 git clone https://github.com/boyanivskyy/mcpgate.git toolward
-cd toolward
-bun install
+cd toolward && bun install
 
-# 1. Auto-detect Antigravity, Claude Code, Cursor & Codex and install safely:
 bun run setup          # preview first: bun run setup -- --dry-run
-
-# 2. Check active harnesses, protected plugins/MCPs, and token savings:
 bun run status
-
-# 3. Open the live FinOps & Human-in-the-Loop (HITL) Telemetry Dashboard:
 bun run ui
-
-# 4. Reverse everything cleanly anytime (removes plugins/hooks & restores backups):
 bun run undo
 ```
 
-> **Want to run `toolward` directly from any directory?**
-> Run `cd packages/cli && bun link`, then simply type `toolward setup`, `toolward status`, `toolward ui`, or `toolward undo` anywhere.
+> **Publishing to npm (maintainers):** `cd packages/cli && bun publish` (runs `prepublishOnly` automatically, bundling `@toolward/core`, `@toolward/server`, and the built React Dashboard into a single standalone `toolward` package).
 
 ---
 

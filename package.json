@@ -20,6 +20,7 @@
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun test",
     "build:dashboard": "bun run --filter @toolward/dashboard build",
+    "build:cli": "bun run --filter toolward build",
     "dev:server": "bun run apps/server/src/index.ts",
     "video:studio": "bun run --filter @toolward/demo-video studio",
     "video:render": "bun run --filter @toolward/demo-video render"

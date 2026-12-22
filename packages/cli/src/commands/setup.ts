@@ -13,8 +13,20 @@ export interface SetupCommandCliOptions {
   home?: string;
 }
 
+function detectCliEntryPath(): string | undefined {
+  const argv1 = process.argv[1];
+  // If launched from an ephemeral bunx/npx cache, prefer `bunx toolward` over a temp path.
+  if (argv1 && /bunx-|_npx|\/tmp\//i.test(argv1)) {
+    return undefined;
+  }
+  if (argv1 && (argv1.endsWith('.ts') || argv1.endsWith('.js'))) {
+    return resolve(argv1);
+  }
+  return resolve(import.meta.dir, '../index.ts');
+}
+
 export async function executeSetupCommand(options: SetupCommandCliOptions): Promise<void> {
-  const cliEntryPath = resolve(import.meta.dir, '../index.ts');
+  const cliEntryPath = detectCliEntryPath();
   const result = await runOneCommandSetup({
     homeDir: options.home,
     only: options.only,
