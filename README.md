@@ -14,7 +14,7 @@ cd toolward
 bun install
 
 # 1. Auto-detect Antigravity, Claude Code, Cursor & Codex and install safely:
-bun run setup          # add --dry-run to preview without touching any file
+bun run setup          # preview first: bun run setup -- --dry-run
 
 # 2. Check active harnesses, protected plugins/MCPs, and token savings:
 bun run status
@@ -127,7 +127,7 @@ flowchart LR
 Set `TOOLWARD_AUTH_TOKEN` to enforce timing-safe `Authorization: Bearer <token>` auth on `/mcp` and `/api/*`, then expose `https://<your-tunnel>/mcp` as a single Custom Connector in ChatGPT:
 
 ```bash
-TOOLWARD_AUTH_TOKEN="your-secret-token" bun run ui --no-open
+TOOLWARD_AUTH_TOKEN="your-secret-token" bun run ui -- --no-open
 ```
 
 ---
