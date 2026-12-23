@@ -443,7 +443,7 @@ Drop this prompt into a fresh chat alongside this blueprint to execute **Week 1*
 > - TypeScript (`strict: true`), Bun (workspaces + built-in `bun:sqlite` WAL/FTS5 + `bun test`), `@modelcontextprotocol/sdk`, Hono, Zod, Ajv.
 > - Keep `packages/core` cleanly modular (`StorageAdapter`, `SandboxExecutor`, `TaintEngine`, `DiscoveryIndex`) so Week 1 ships `bun:sqlite` FTS5 + `.d.ts` emission cleanly while staying 100% ready for QuickJS-NG Wasm Code Mode in Week 2 and Postgres `pgvector` in Week 4.
 > - Zero-Docker local developer experience first; clean typed error contracts; thorough unit and integration tests (no skipped assertions).
-> - Commit often with small, atomic commits and push to `origin main` (`git@github.com:boyanivskyy/mcpgate.git`).
+> - Commit often with small, atomic commits and push to `origin main` (`git@github.com:boyanivskyy/toolward.git`).
 >
 > **Start by:**
 > 1. Scaffolding the Bun workspaces monorepo (`packages/core`, `packages/cli`, `packages/evals`, `apps/server`, `apps/dashboard`) with shared `tsconfig.base.json`.

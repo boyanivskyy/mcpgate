@@ -83,7 +83,7 @@ export async function exportHarnessPlugin(
       name: 'toolward',
       description:
         'Wasm Code-Mode MCP Gateway & Runtime Lethal Trifecta Firewall for MCP servers and CLI plugins.',
-      repository: 'https://github.com/boyanivskyy/mcpgate',
+      repository: 'https://github.com/boyanivskyy/toolward',
     };
     const mcpConfig = {
       mcpServers: {

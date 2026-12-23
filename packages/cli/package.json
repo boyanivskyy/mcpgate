@@ -1,6 +1,6 @@
 {
   "name": "toolward",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Cut AI agent MCP token costs by 91.9% and block prompt-injection data exfiltration with a zero-Docker Wasm sandbox & runtime firewall.",
   "keywords": [
     "ai-agents",
@@ -18,15 +18,15 @@
     "security",
     "wasm"
   ],
-  "homepage": "https://github.com/boyanivskyy/mcpgate#readme",
+  "homepage": "https://github.com/boyanivskyy/toolward#readme",
   "bugs": {
-    "url": "https://github.com/boyanivskyy/mcpgate/issues"
+    "url": "https://github.com/boyanivskyy/toolward/issues"
   },
   "license": "MIT",
   "author": "Vitaliy Boyanivskyy",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/boyanivskyy/mcpgate.git",
+    "url": "git+https://github.com/boyanivskyy/toolward.git",
     "directory": "packages/cli"
   },
   "bin": {

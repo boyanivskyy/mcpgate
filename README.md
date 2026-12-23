@@ -25,7 +25,7 @@ toolward undo          # Cleanly removes plugins/hooks & restores all backups
 ### Option B — Run from Source
 
 ```bash
-git clone https://github.com/boyanivskyy/mcpgate.git toolward
+git clone https://github.com/boyanivskyy/toolward.git
 cd toolward && bun install
 
 bun run setup          # preview first: bun run setup -- --dry-run
@@ -172,11 +172,11 @@ bun run video:render     # Render 1080p Remotion walkthrough video (apps/demo-vi
 
 ## Architecture Decision Records
 
-- [ADR-001: QuickJS-NG WebAssembly Code Mode vs. Naive Meta-Tool Proxying](https://github.com/boyanivskyy/mcpgate/blob/main/docs/ADR/001-wasm-code-mode-vs-naive-meta-tools.md)
-- [ADR-002: Compact TypeScript `.d.ts` Signatures & SQLite `@handle` Payload Offloading](https://github.com/boyanivskyy/mcpgate/blob/main/docs/ADR/002-compact-ts-signatures-and-handle-offloading.md)
-- [ADR-003: Runtime Toxic-Flow Taint Tracking (Lethal Trifecta) & SHA-256 Lockfile Quarantine](https://github.com/boyanivskyy/mcpgate/blob/main/docs/ADR/003-runtime-taint-tracking-lethal-trifecta.md)
-- [ADR-004: Dual-Channel Human-in-the-Loop (Native MCP Elicitation + Dashboard Approval Queue)](https://github.com/boyanivskyy/mcpgate/blob/main/docs/ADR/004-dual-channel-hitl-mcp-elicitation.md)
-- [ADR-005: Zero-Docker SQLite Local-First Storage & Stateless Streamable HTTP Team Architecture](https://github.com/boyanivskyy/mcpgate/blob/main/docs/ADR/005-sqlite-local-and-postgres-stateless-team-mode.md)
+- [ADR-001: QuickJS-NG WebAssembly Code Mode vs. Naive Meta-Tool Proxying](https://github.com/boyanivskyy/toolward/blob/main/docs/ADR/001-wasm-code-mode-vs-naive-meta-tools.md)
+- [ADR-002: Compact TypeScript `.d.ts` Signatures & SQLite `@handle` Payload Offloading](https://github.com/boyanivskyy/toolward/blob/main/docs/ADR/002-compact-ts-signatures-and-handle-offloading.md)
+- [ADR-003: Runtime Toxic-Flow Taint Tracking (Lethal Trifecta) & SHA-256 Lockfile Quarantine](https://github.com/boyanivskyy/toolward/blob/main/docs/ADR/003-runtime-taint-tracking-lethal-trifecta.md)
+- [ADR-004: Dual-Channel Human-in-the-Loop (Native MCP Elicitation + Dashboard Approval Queue)](https://github.com/boyanivskyy/toolward/blob/main/docs/ADR/004-dual-channel-hitl-mcp-elicitation.md)
+- [ADR-005: Zero-Docker SQLite Local-First Storage & Stateless Streamable HTTP Team Architecture](https://github.com/boyanivskyy/toolward/blob/main/docs/ADR/005-sqlite-local-and-postgres-stateless-team-mode.md)
 
 ## License
 

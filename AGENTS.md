@@ -11,7 +11,7 @@
 - **Testing & Quality:** `bun test` (or Vitest if needed for Wasm/DOM), `tsc --noEmit`, `oxlint` / `oxfmt` (matching `sendkit` conventions).
 
 ## Engineering Discipline
-- **Commit early and often:** Make small, atomic, well-scoped git commits after every meaningful milestone or passing test slice, and push to `origin main` (`git@github.com:boyanivskyy/mcpgate.git`).
+- **Commit early and often:** Make small, atomic, well-scoped git commits after every meaningful milestone or passing test slice, and push to `origin main` (`git@github.com:boyanivskyy/toolward.git`).
 - **Verify before committing:** Always run typecheck and tests before committing; never leave skipped or broken assertions.
 - **Zero-Docker local DX first:** Everything in Weeks 1–3 must run locally with `bun` and zero external services.
 - **Strict boundaries:** Keep `packages/core` free of CLI/HTTP/UI concerns so it is cleanly shared by `packages/cli`, `apps/server`, and `packages/evals`.
