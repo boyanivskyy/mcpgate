@@ -141,7 +141,7 @@ export async function exportHarnessPlugin(
   if (options.harness === 'claude') {
     const pluginManifest = {
       name: 'toolward',
-      version: '0.1.0',
+      version: '1.0.0',
       description:
         'Wasm Code-Mode MCP Gateway & Runtime Lethal Trifecta Firewall for Claude Code MCP servers and Bash/CLI plugins.',
     };

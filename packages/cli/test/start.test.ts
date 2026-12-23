@@ -74,7 +74,7 @@ describe('mcpgate start CLI (stdio)', () => {
         instructions?: string;
         serverInfo?: { name: string };
       };
-      expect(initResult.serverInfo?.name).toBe('mcpgate');
+      expect(initResult.serverInfo?.name).toBe('toolward');
       expect(initResult.instructions).toContain('suite: 13 tools');
 
       send({ jsonrpc: '2.0', method: 'notifications/initialized' });

@@ -340,8 +340,8 @@ export class UpstreamGatewayServer {
       });
     this.validator = options.validator ?? new ToolArgumentValidator();
     this.serverInfo = options.serverInfo ?? {
-      name: 'mcpgate',
-      version: '0.1.0',
+      name: 'toolward',
+      version: '1.0.0',
     };
     this.sessionId = options.sessionId ?? crypto.randomUUID();
     this.traceRecorder =

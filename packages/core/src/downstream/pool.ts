@@ -120,8 +120,8 @@ export class DownstreamPool {
   constructor(options: DownstreamPoolOptions) {
     this.discoveryIndex = options.discoveryIndex;
     this.clientInfo = options.clientInfo ?? {
-      name: 'mcpgate-pool',
-      version: '0.1.0',
+      name: 'toolward-pool',
+      version: '1.0.0',
     };
     this.env = options.env ?? process.env;
     this.vaultSecrets = options.vaultSecrets ?? {};

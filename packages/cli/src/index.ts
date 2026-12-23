@@ -25,9 +25,9 @@ const program = new Command();
 program
   .name('toolward')
   .description(
-    'Wasm Code-Mode MCP Gateway & Runtime Lethal Trifecta Firewall for MCP servers and CLI plugins',
+    'Cut AI agent MCP token costs by 91.9% and block prompt-injection data exfiltration with a zero-Docker Wasm sandbox & runtime firewall.',
   )
-  .version('0.1.0');
+  .version('1.0.0');
 
 program
   .command('setup')
