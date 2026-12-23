@@ -2,14 +2,14 @@ export const VIDEO_FPS = 30;
 export const VIDEO_WIDTH = 1920;
 export const VIDEO_HEIGHT = 1080;
 
-// Synced directly to Kokoro-82M neural voiceover durations (vo-manifest.json)
+// Synced directly to Grade-A mastered Kokoro-82M voiceover (af_heart)
 export const SCENE_DURATIONS = {
-  intro: 410, // 13.7s (VO: 12.85s) — Context Bomb -> Toolward Shield Slam
-  setup: 410, // 13.7s (VO: 12.85s) — 1-Command npm install + 5-harness broadcast
-  discovery: 325, // 10.8s (VO: 9.95s) — 80 schemas -> 4 meta-tools (-94.3%)
-  codeMode: 500, // 16.7s (VO: 15.88s) — QuickJS-NG Wasm Engine + @handle funnel
-  firewall: 468, // 15.6s (VO: 14.72s) — Lethal Trifecta Live Firewall Intercept
-  outro: 390, // 13.0s (VO: 11.38s) — Verified 4-way benchmark + npm Launch CTA
+  intro: 575, // 19.2s (VO: 18.40s) — Context Bomb -> Toolward Shield Slam
+  setup: 532, // 17.7s (VO: 17.00s) — bun/npm/pnpm/yarn install + 5-harness broadcast
+  discovery: 448, // 14.9s (VO: 14.15s) — 80 schemas -> 4 meta-tools (-94.3%)
+  codeMode: 584, // 19.5s (VO: 18.70s) — QuickJS-NG Wasm Engine + @handle funnel
+  firewall: 498, // 16.6s (VO: 15.80s) — Lethal Trifecta Live Firewall Intercept
+  outro: 420, // 14.0s (VO: 12.28s) — Verified 4-way benchmark + npm/bun/pnpm/yarn Launch CTA
 } as const;
 
 export const TRANSITION_FRAMES = 15;

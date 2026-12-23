@@ -8,6 +8,7 @@ import {
   useVideoConfig,
 } from 'remotion';
 import {
+  PackageManagerSwitcher,
   PanelCard,
   StepHeader,
   TagPill,
@@ -52,9 +53,9 @@ export function Scene6BenchmarksOutro() {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  // Phase A (0..180): Racing 4-Way Benchmark Bars
-  // Phase B (180..390): Unforgettable Apple/Linear-style Launch End Card
-  const ctaStart = 180;
+  // Phase A (0..190): Racing 4-Way Benchmark Bars
+  // Phase B (190..420): Unforgettable Launch End Card with bun/npm/pnpm/yarn switcher
+  const ctaStart = 190;
   const inCta = frame >= ctaStart;
 
   const benchOpacity = interpolate(frame, [ctaStart - 16, ctaStart], [1, 0], {
@@ -264,31 +265,13 @@ export function Scene6BenchmarksOutro() {
             91.9% fewer tokens. 100% Lethal Trifecta defense. Zero Docker.
           </div>
 
-          {/* Giant Copy-Ready Install Command Box */}
-          <div
-            style={{
-              marginTop: 42,
-              padding: '26px 46px',
-              borderRadius: 20,
-              backgroundColor: '#0a0f16',
-              border: `2px solid ${COLORS.emerald}`,
-              boxShadow: `0 0 56px ${COLORS.emerald}38, 0 24px 60px rgba(0,0,0,0.6)`,
-              fontFamily: FONTS.mono,
-              fontSize: 34,
-              fontWeight: 800,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 18,
-            }}
-          >
-            <span style={{ color: COLORS.emerald }}>$</span>
-            <span style={{ color: COLORS.textPrimary }}>
-              bun add -g toolward &amp;&amp; toolward setup
-            </span>
+          {/* Sleek Package Manager Switcher (bun · npm · pnpm · yarn) */}
+          <div style={{ marginTop: 34 }}>
+            <PackageManagerSwitcher startFrame={ctaStart} cycleFrames={50} withSetup size="lg" />
           </div>
 
           {/* Links Footer */}
-          <div style={{ display: 'flex', gap: 18, marginTop: 36, alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: 18, marginTop: 32, alignItems: 'center' }}>
             <TagPill label="npmjs.com/package/toolward" color={COLORS.emerald} size="lg" />
             <TagPill label="github.com/boyanivskyy/toolward" color={COLORS.cyan} size="lg" />
             <TagPill label="MIT OPEN SOURCE" color={COLORS.violet} size="lg" />
@@ -300,15 +283,15 @@ export function Scene6BenchmarksOutro() {
         cues={[
           {
             start: 6,
-            end: 174,
-            text: '91.9% fewer tokens. 2.95 ms overhead. 100% red-team block rate.',
+            end: 182,
+            text: '91.9% fewer tokens. Under 3ms overhead. 100% red-team block rate.',
             highlight: '91.9% fewer tokens',
             color: COLORS.emerald,
           },
           {
-            start: 182,
-            end: 382,
-            text: 'Open source, MIT licensed, and live on npm — install toolward today.',
+            start: 192,
+            end: 412,
+            text: 'Open source, MIT licensed, and live on npm — give toolward a try today.',
             highlight: 'live on npm',
             color: COLORS.emerald,
           },

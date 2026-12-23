@@ -443,6 +443,111 @@ export function AnimatedCounter({
   );
 }
 
+/** Sleek Vite/shadcn-style animated package manager tab bar (bun · npm · pnpm · yarn) */
+export function PackageManagerSwitcher({
+  startFrame = 0,
+  cycleFrames = 42,
+  withSetup = false,
+  size = 'md',
+}: {
+  startFrame?: number;
+  cycleFrames?: number;
+  withSetup?: boolean;
+  size?: 'md' | 'lg';
+}) {
+  const frame = useCurrentFrame();
+  const MANAGERS = [
+    { id: 'bun', cmd: 'bun add -g toolward', color: COLORS.emerald },
+    { id: 'npm', cmd: 'npm i -g toolward', color: COLORS.crimson },
+    { id: 'pnpm', cmd: 'pnpm add -g toolward', color: COLORS.amber },
+    { id: 'yarn', cmd: 'yarn global add toolward', color: COLORS.cyan },
+  ] as const;
+
+  const elapsed = Math.max(0, frame - startFrame);
+  const activeIdx = Math.floor(elapsed / cycleFrames) % MANAGERS.length;
+  const current = MANAGERS[activeIdx]!;
+  const isLg = size === 'lg';
+
+  return (
+    <div
+      style={{
+        borderRadius: isLg ? 20 : 14,
+        backgroundColor: '#090d13',
+        border: `1.5px solid ${COLORS.emerald}88`,
+        boxShadow: isLg
+          ? `0 0 56px ${COLORS.emerald}36, 0 24px 60px rgba(0,0,0,0.6)`
+          : `0 10px 28px rgba(0,0,0,0.45)`,
+        overflow: 'hidden',
+      }}
+    >
+      {/* Tab Header */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: isLg ? '10px 20px' : '8px 14px',
+          backgroundColor: '#0d131c',
+          borderBottom: `1px solid ${COLORS.border}`,
+        }}
+      >
+        <div style={{ display: 'flex', gap: 8 }}>
+          {MANAGERS.map((pm, idx) => {
+            const active = idx === activeIdx;
+            return (
+              <span
+                key={pm.id}
+                style={{
+                  fontFamily: FONTS.mono,
+                  fontSize: isLg ? 17 : 15,
+                  fontWeight: 800,
+                  padding: isLg ? '5px 16px' : '4px 12px',
+                  borderRadius: 8,
+                  color: active ? COLORS.bgVoid : COLORS.textMuted,
+                  backgroundColor: active ? COLORS.emerald : 'transparent',
+                  boxShadow: active ? `0 0 18px ${COLORS.emerald}66` : 'none',
+                }}
+              >
+                {pm.id}
+              </span>
+            );
+          })}
+        </div>
+        <span
+          style={{
+            fontFamily: FONTS.mono,
+            fontSize: isLg ? 15 : 13,
+            color: COLORS.textMuted,
+            fontWeight: 600,
+          }}
+        >
+          Bun &gt;= 1.3 runtime
+        </span>
+      </div>
+
+      {/* Command Body */}
+      <div
+        style={{
+          padding: isLg ? '22px 34px' : '16px 20px',
+          fontFamily: FONTS.mono,
+          fontSize: isLg ? 32 : 24,
+          fontWeight: 800,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 14,
+          whiteSpace: 'nowrap',
+        }}
+      >
+        <span style={{ color: COLORS.emerald }}>$</span>
+        <span style={{ color: COLORS.textPrimary }}>
+          {current.cmd}
+          {withSetup ? ' && toolward setup' : ''}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 /** Crisp LinkedIn-friendly kinetic caption strip synced to narration beats */
 export function VoiceCaption({
   cues,

@@ -13,8 +13,9 @@ Requires [Bun](https://bun.sh) `>= 1.3` (uses built-in `bun:sqlite` WAL/FTS5 and
 ### Option A — Install from npm (Recommended)
 
 ```bash
-# Install globally (or run directly with `bunx toolward ...`):
+# Install globally with your favorite package manager (Bun >= 1.3 runtime required):
 bun add -g toolward
+# or: npm i -g toolward | pnpm add -g toolward | yarn global add toolward
 
 toolward setup         # Auto-detects Antigravity, Claude Code, Cursor & Codex (preview: --dry-run)
 toolward status        # Active harnesses, protected plugins/MCPs, blocks & token savings

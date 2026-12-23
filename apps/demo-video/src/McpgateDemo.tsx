@@ -36,11 +36,11 @@ export function ToolwardDemo() {
 
   return (
     <AbsoluteFill style={{ backgroundColor: COLORS.bgVoid }}>
-      {/* Warm ambient tech music bed (ducked under voiceover so voice is crystal clear) */}
+      {/* Warm ambient tech music bed (softly ducked so Grade-A voiceover is front & center) */}
       <Audio
         src={staticFile('audio/music-bed.wav')}
         volume={(f) =>
-          interpolate(f, [0, 20, durationInFrames - 60, durationInFrames], [0, 0.28, 0.28, 0], {
+          interpolate(f, [0, 20, durationInFrames - 60, durationInFrames], [0, 0.15, 0.15, 0], {
             extrapolateLeft: 'clamp',
             extrapolateRight: 'clamp',
           })

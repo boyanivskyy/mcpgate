@@ -63,7 +63,7 @@ export function Scene3Discovery() {
     extrapolateRight: 'clamp',
   });
   const statSpring = spring({
-    frame: Math.max(0, frame - 210),
+    frame: Math.max(0, frame - 315),
     fps,
     config: { damping: 14, stiffness: 170 },
   });
@@ -71,8 +71,8 @@ export function Scene3Discovery() {
   return (
     <TelemetryBackdrop accent="emerald">
       <Audio src={staticFile('audio/scene3.wav')} volume={1} />
-      <Sequence from={210} durationInFrames={30}>
-        <Audio src={staticFile('audio/sfx-chime.wav')} volume={0.62} />
+      <Sequence from={315} durationInFrames={30}>
+        <Audio src={staticFile('audio/sfx-chime.wav')} volume={0.58} />
       </Sequence>
 
       <StepHeader
@@ -199,7 +199,7 @@ export function Scene3Discovery() {
               border: `2px solid ${COLORS.emerald}`,
               boxShadow: `0 0 36px ${COLORS.emerald}44`,
               textAlign: 'center',
-              transform: `scale(${frame >= 210 ? interpolate(statSpring, [0, 1], [0.82, 1]) : 0.92})`,
+              transform: `scale(${frame >= 315 ? interpolate(statSpring, [0, 1], [0.82, 1]) : 0.92})`,
               opacity: interpolate(frame, [105, 130], [0, 1], {
                 extrapolateLeft: 'clamp',
                 extrapolateRight: 'clamp',
@@ -355,15 +355,15 @@ export function Scene3Discovery() {
         cues={[
           {
             start: 6,
-            end: 165,
-            text: '80 bloated schemas collapse into 4 smart meta-tools with on-demand .d.ts signatures.',
+            end: 295,
+            text: '80 bulky schemas collapse into 4 smart meta-tools with on-demand .d.ts signatures.',
             highlight: '4 smart meta-tools',
             color: COLORS.cyan,
           },
           {
-            start: 170,
-            end: 318,
-            text: '25,553 tokens down to 1,462 — 94.3% less upfront bloat.',
+            start: 300,
+            end: 440,
+            text: "25,553 tokens down to 1,462 — that's 94.3% less upfront bloat.",
             highlight: '94.3% less upfront bloat',
             color: COLORS.emerald,
           },
