@@ -12,6 +12,7 @@ dist/
 .DS_Store
 coverage/
 apps/demo-video/out/
+apps/demo-video/public/audio/
 packages/cli/README.md
 packages/cli/LICENSE
 *.tgz

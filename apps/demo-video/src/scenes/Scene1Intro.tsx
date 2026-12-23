@@ -1,181 +1,398 @@
-import { interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
-import { AnimatedCounter, PanelCard, TagPill, TelemetryBackdrop } from '../components/Primitives';
+import {
+  Audio,
+  interpolate,
+  Sequence,
+  spring,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+} from 'remotion';
+import {
+  AnimatedCounter,
+  PanelCard,
+  TagPill,
+  TelemetryBackdrop,
+  ToolwardShieldIcon,
+  VoiceCaption,
+} from '../components/Primitives';
 import { COLORS, FONTS } from '../theme';
 
 const SERVERS = [
-  { name: 'github', tools: 20, tag: 'untrustedInput', color: COLORS.amber },
-  { name: 'postgres', tools: 16, tag: 'sensitiveRead', color: COLORS.cyan },
-  { name: 'playwright', tools: 16, tag: 'untrustedInput', color: COLORS.amber },
-  { name: 'sentry', tools: 16, tag: 'telemetry', color: COLORS.textMuted },
-  { name: 'sendkit', tools: 12, tag: 'externalSink', color: COLORS.crimson },
+  { name: 'github', tools: 20, tokens: '6,820 tok', risk: 'untrustedInput', color: COLORS.amber },
+  { name: 'postgres', tools: 16, tokens: '5,140 tok', risk: 'sensitiveRead', color: COLORS.cyan },
+  {
+    name: 'playwright',
+    tools: 16,
+    tokens: '5,490 tok',
+    risk: 'untrustedInput',
+    color: COLORS.amber,
+  },
+  { name: 'sentry', tools: 16, tokens: '4,620 tok', risk: 'telemetry', color: COLORS.violet },
+  { name: 'sendkit', tools: 12, tokens: '3,483 tok', risk: 'externalSink', color: COLORS.crimson },
+];
+
+const META_TOOLS = [
+  { name: 'discover', desc: 'Compact .d.ts signatures' },
+  { name: 'run_code', desc: 'QuickJS-NG Wasm sandbox' },
+  { name: 'call_tool', desc: 'Ajv-validated dispatch' },
+  { name: 'inspect_handle', desc: 'SQLite @handle slices' },
 ];
 
 export function Scene1Intro() {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  const titleSpring = spring({ frame, fps, config: { damping: 18, stiffness: 120 } });
-  const titleY = interpolate(titleSpring, [0, 1], [36, 0]);
-  const titleOpacity = interpolate(frame, [0, 18], [0, 1], { extrapolateRight: 'clamp' });
+  // Phase A (0..315): The Context Bomb & Prompt-Injection Exposure
+  // Phase B (315..410): "Meet toolward." — Dramatic Emerald Shield Slam Takeover
+  const revealStart = 315;
+  const inReveal = frame >= revealStart;
 
-  const problemOpacity = interpolate(frame, [52, 72], [0, 1], { extrapolateRight: 'clamp' });
+  const chaosOpacity = interpolate(frame, [revealStart - 16, revealStart], [1, 0], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  const chaosScale = interpolate(frame, [revealStart - 16, revealStart], [1, 0.92], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
+  const gaugePct = interpolate(frame, [12, 115], [4, 96], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  const dangerPulse = 0.72 + 0.28 * Math.sin(frame / 5);
+
+  const shieldSpring = spring({
+    frame: Math.max(0, frame - revealStart),
+    fps,
+    config: { damping: 13, stiffness: 180 },
+  });
+  const shieldScale = interpolate(shieldSpring, [0, 1], [1.65, 1]);
+  const shieldOpacity = interpolate(frame, [revealStart, revealStart + 10], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
+  const ringRadius = interpolate(frame, [revealStart, revealStart + 50], [90, 520], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  const ringOpacity = interpolate(frame, [revealStart, revealStart + 50], [0.75, 0], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
 
   return (
-    <TelemetryBackdrop accent="emerald">
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          height: '100%',
-        }}
-      >
-        {/* Top brand mark */}
+    <TelemetryBackdrop accent={inReveal ? 'emerald' : 'crimson'}>
+      {/* Charismatic neural voiceover */}
+      <Audio src={staticFile('audio/scene1.wav')} volume={1} />
+      {/* Shield slam SFX right on "Meet toolward." */}
+      <Sequence from={revealStart} durationInFrames={45}>
+        <Audio src={staticFile('audio/sfx-shield.wav')} volume={0.78} />
+      </Sequence>
+
+      {/* PHASE A: THE CONTEXT BOMB */}
+      {frame < revealStart + 4 && (
         <div
           style={{
             display: 'flex',
-            alignItems: 'center',
+            flexDirection: 'column',
             justifyContent: 'space-between',
-            opacity: titleOpacity,
+            height: '100%',
+            opacity: chaosOpacity,
+            transform: `scale(${chaosScale})`,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          {/* Top Warning Ticker */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <TagPill label="BEFORE TOOLWARD · RAW MCP BLOAT" color={COLORS.crimson} size="lg" />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <span
+                style={{
+                  width: 12,
+                  height: 12,
+                  borderRadius: '50%',
+                  backgroundColor: COLORS.crimson,
+                  boxShadow: `0 0 16px ${COLORS.crimson}`,
+                  opacity: dangerPulse,
+                }}
+              />
+              <span
+                style={{
+                  fontFamily: FONTS.mono,
+                  fontSize: 19,
+                  fontWeight: 700,
+                  color: COLORS.crimson,
+                }}
+              >
+                TURN 0 SYSTEM PROMPT OVERFLOW
+              </span>
+            </div>
+          </div>
+
+          {/* Giant Kinetic Hero Counter */}
+          <div>
             <div
               style={{
-                width: 46,
-                height: 46,
-                borderRadius: 12,
-                backgroundColor: COLORS.emeraldDim,
-                border: `1.5px solid ${COLORS.emerald}`,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontFamily: FONTS.mono,
-                fontSize: 24,
-                fontWeight: 800,
-                color: COLORS.emerald,
+                fontSize: 96,
+                fontWeight: 950,
+                letterSpacing: '-0.045em',
+                lineHeight: 0.98,
               }}
             >
-              M
+              <span
+                style={{
+                  color: COLORS.crimson,
+                  textShadow: `0 0 42px ${COLORS.crimson}55`,
+                }}
+              >
+                <AnimatedCounter from={0} to={25553} startFrame={8} durationFrames={68} />
+              </span>{' '}
+              <span style={{ color: COLORS.textPrimary }}>tokens burned</span>
+              <br />
+              <span style={{ color: COLORS.textSecondary, fontSize: 66 }}>
+                before you even ask Turn 1.
+              </span>
             </div>
-            <span
-              style={{
-                fontFamily: FONTS.mono,
-                fontSize: 28,
-                fontWeight: 800,
-                letterSpacing: '-0.02em',
-              }}
-            >
-              mcpgate
-            </span>
-            <TagPill label="WASM CODE-MODE + FIREWALL" color={COLORS.emerald} />
-          </div>
-          <span style={{ fontFamily: FONTS.mono, fontSize: 18, color: COLORS.textMuted }}>
-            HOW TO USE MCPGATE · 45s WALKTHROUGH
-          </span>
-        </div>
 
-        {/* Center Hero */}
-        <div
-          style={{
-            transform: `translateY(${titleY}px)`,
-            opacity: titleOpacity,
-            marginTop: 18,
-          }}
-        >
-          <h1
-            style={{
-              margin: 0,
-              fontSize: 82,
-              fontWeight: 900,
-              letterSpacing: '-0.04em',
-              lineHeight: 1.02,
-            }}
-          >
-            Stop burning{' '}
-            <span style={{ color: COLORS.crimson }}>
-              <AnimatedCounter from={0} to={25553} startFrame={16} durationFrames={38} />
-            </span>{' '}
-            tokens
-            <br />
-            before Turn 1 even starts.
-          </h1>
-          <p
-            style={{
-              margin: '24px 0 0',
-              fontSize: 28,
-              lineHeight: 1.4,
-              color: COLORS.textSecondary,
-              maxWidth: 1380,
-            }}
-          >
-            Connecting 5 MCP servers (80 tools) floods your agent with verbose JSON Schemas and
-            exposes your session to{' '}
-            <span style={{ color: COLORS.amber, fontWeight: 700 }}>
-              indirect prompt-injection exfiltration
-            </span>
-            .
-          </p>
-        </div>
-
-        {/* Bottom 5-server strip + Warning callout */}
-        <div style={{ opacity: problemOpacity }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 18 }}>
-            {SERVERS.map((srv, idx) => (
-              <PanelCard
-                key={srv.name}
-                delay={58 + idx * 7}
-                style={{ padding: '22px 24px' }}
-                borderColor={`${srv.color}44`}
+            {/* Live Filling Context Window Bar */}
+            <div style={{ marginTop: 34 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontFamily: FONTS.mono,
+                  fontSize: 18,
+                  marginBottom: 10,
+                }}
+              >
+                <span style={{ color: COLORS.textSecondary, fontWeight: 700 }}>
+                  UPFRONT MCP TOOL SCHEMAS INJECTED EVERY TURN (80 TOOLS)
+                </span>
+                <span style={{ color: COLORS.crimson, fontWeight: 800 }}>
+                  {Math.round(gaugePct)}% WASTED CONTEXT
+                </span>
+              </div>
+              <div
+                style={{
+                  height: 26,
+                  borderRadius: 13,
+                  backgroundColor: '#121721',
+                  border: `1.5px solid ${COLORS.crimson}55`,
+                  overflow: 'hidden',
+                  padding: 3,
+                }}
               >
                 <div
                   style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: 12,
+                    width: `${gaugePct}%`,
+                    height: '100%',
+                    borderRadius: 10,
+                    background: `linear-gradient(90deg, ${COLORS.amber}, ${COLORS.crimson})`,
+                    boxShadow: `0 0 28px ${COLORS.crimson}88`,
                   }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 5 MCP Servers + Prompt Injection Alert */}
+          <div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 18 }}>
+              {SERVERS.map((srv, idx) => (
+                <PanelCard
+                  key={srv.name}
+                  delay={86 + idx * 10}
+                  borderColor={`${srv.color}66`}
+                  style={{ padding: '20px 22px' }}
                 >
-                  <span style={{ fontFamily: FONTS.mono, fontSize: 22, fontWeight: 700 }}>
-                    {srv.name}
-                  </span>
-                  <span
+                  <div
                     style={{
-                      fontFamily: FONTS.mono,
-                      fontSize: 18,
-                      color: COLORS.textMuted,
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: 8,
                     }}
                   >
-                    {srv.tools} tools
-                  </span>
-                </div>
-                <TagPill label={srv.tag} color={srv.color} />
-              </PanelCard>
-            ))}
+                    <span style={{ fontFamily: FONTS.mono, fontSize: 22, fontWeight: 800 }}>
+                      {srv.name}
+                    </span>
+                    <span
+                      style={{
+                        fontFamily: FONTS.mono,
+                        fontSize: 16,
+                        color: COLORS.crimson,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {srv.tokens}
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: FONTS.mono,
+                      fontSize: 15,
+                      color: COLORS.textMuted,
+                      marginBottom: 12,
+                    }}
+                  >
+                    {srv.tools} JSON schemas
+                  </div>
+                  <TagPill label={srv.risk} color={srv.color} />
+                </PanelCard>
+              ))}
+            </div>
+
+            {frame > 195 && (
+              <div
+                style={{
+                  marginTop: 22,
+                  padding: '18px 28px',
+                  borderRadius: 16,
+                  backgroundColor: 'rgba(255, 59, 92, 0.14)',
+                  border: `1.5px solid ${COLORS.crimson}`,
+                  boxShadow: `0 0 32px rgba(255, 59, 92, ${0.28 * dangerPulse})`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <span
+                  style={{
+                    fontFamily: FONTS.mono,
+                    fontSize: 22,
+                    fontWeight: 800,
+                    color: COLORS.crimson,
+                  }}
+                >
+                  ⚠ PROMPT-INJECTION EXFILTRATION EXPOSURE: untrustedInput × sensitiveRead →
+                  externalSink
+                </span>
+                <TagPill label="NO RUNTIME FIREWALL" color={COLORS.crimson} />
+              </div>
+            )}
           </div>
+        </div>
+      )}
+
+      {/* PHASE B: DRAMATIC "MEET TOOLWARD" SHIELD SLAM */}
+      {inReveal && (
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: shieldOpacity,
+          }}
+        >
+          {/* Expanding emerald shockwave ring */}
+          <div
+            style={{
+              position: 'absolute',
+              width: ringRadius * 2,
+              height: ringRadius * 2,
+              borderRadius: '50%',
+              border: `3px solid ${COLORS.emerald}`,
+              opacity: ringOpacity,
+              boxShadow: `0 0 60px ${COLORS.emerald}`,
+            }}
+          />
 
           <div
             style={{
-              marginTop: 22,
+              transform: `scale(${shieldScale})`,
               display: 'flex',
+              flexDirection: 'column',
               alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '18px 28px',
-              borderRadius: 14,
-              backgroundColor: COLORS.emeraldDim,
-              border: `1px solid ${COLORS.emerald}55`,
+              gap: 24,
             }}
           >
-            <span style={{ fontSize: 22, fontWeight: 700, color: COLORS.emerald }}>
-              mcpgate collapses 80 tools into 4 meta-tools + QuickJS-NG Wasm + Runtime Taint
-              Firewall
-            </span>
-            <span style={{ fontFamily: FONTS.mono, fontSize: 20, color: COLORS.textPrimary }}>
-              4 steps to set up →
-            </span>
+            <ToolwardShieldIcon size={126} color={COLORS.emerald} pulse />
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+              <span
+                style={{
+                  fontFamily: FONTS.mono,
+                  fontSize: 94,
+                  fontWeight: 950,
+                  letterSpacing: '-0.04em',
+                  color: COLORS.textPrimary,
+                  textShadow: `0 0 48px ${COLORS.emerald}44`,
+                }}
+              >
+                toolward
+              </span>
+              <TagPill label="v1.0.0 ON NPM" color={COLORS.emerald} size="lg" />
+            </div>
+
+            <div
+              style={{
+                fontSize: 30,
+                fontWeight: 700,
+                color: COLORS.textSecondary,
+                textAlign: 'center',
+              }}
+            >
+              Wasm Code-Mode MCP Gateway &amp; Runtime Lethal Trifecta Firewall
+            </div>
+
+            <div style={{ display: 'flex', gap: 18, marginTop: 14 }}>
+              {META_TOOLS.map((tool, i) => (
+                <PanelCard
+                  key={tool.name}
+                  delay={revealStart + 12 + i * 6}
+                  borderColor={`${COLORS.emerald}66`}
+                  glowColor={`${COLORS.emerald}22`}
+                  style={{ padding: '16px 24px', textAlign: 'center' }}
+                >
+                  <div
+                    style={{
+                      fontFamily: FONTS.mono,
+                      fontSize: 22,
+                      fontWeight: 800,
+                      color: COLORS.emerald,
+                    }}
+                  >
+                    {tool.name}
+                  </div>
+                  <div style={{ fontSize: 16, color: COLORS.textSecondary, marginTop: 4 }}>
+                    {tool.desc}
+                  </div>
+                </PanelCard>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
+
+      <VoiceCaption
+        cues={[
+          {
+            start: 6,
+            end: 138,
+            text: 'Your AI agent burns 25,553 tokens before Turn 1 even starts.',
+            highlight: '25,553 tokens',
+            color: COLORS.crimson,
+          },
+          {
+            start: 142,
+            end: 306,
+            text: 'Raw MCP schemas flood your prompt — and expose you to prompt-injection attacks.',
+            highlight: 'prompt-injection attacks',
+            color: COLORS.amber,
+          },
+          {
+            start: 315,
+            end: 405,
+            text: 'Meet toolward 1.0 — zero-Docker Wasm Gateway & Runtime Firewall.',
+            highlight: 'toolward 1.0',
+            color: COLORS.emerald,
+          },
+        ]}
+      />
     </TelemetryBackdrop>
   );
 }

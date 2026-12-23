@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "studio": "remotion studio src/index.ts",
-    "render": "remotion render src/index.ts McpgateDemo out/mcpgate-demo.mp4 --codec=h264",
-    "render:still": "remotion still src/index.ts McpgateDemo out/thumbnail.png --frame=50",
+    "render": "remotion render src/index.ts ToolwardDemo out/toolward-launch.mp4 --codec=h264",
+    "render:still": "remotion still src/index.ts ToolwardDemo out/toolward-thumbnail.png --frame=60",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

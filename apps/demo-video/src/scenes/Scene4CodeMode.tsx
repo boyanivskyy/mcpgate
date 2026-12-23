@@ -1,63 +1,91 @@
-import { interpolate, useCurrentFrame } from 'remotion';
+import {
+  Audio,
+  interpolate,
+  Sequence,
+  spring,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+} from 'remotion';
 import {
   PanelCard,
   StepHeader,
   TagPill,
   TelemetryBackdrop,
   TerminalWindow,
+  VoiceCaption,
 } from '../components/Primitives';
 import { COLORS, FONTS } from '../theme';
 
 const CODE_LINES = [
-  "const reg = await mcp.sentry.list_regressions({ project: 'checkout-api' });",
-  'const top = reg.regressions[0];',
-  'const suspects = await mcp.sentry.list_suspect_commits({ issue_id: top.issue_id });',
-  "const commit = await mcp.github.get_commit({ owner: 'acme', repo: 'platform', ref: suspects.commits[0].sha });",
-  "const pr = await mcp.github.get_pull_request({ owner: 'acme', repo: 'platform', pull_number: commit.pull_number });",
-  'return { issue: top.issue_id, sha: commit.sha, author: commit.author, pr: pr.number, review: pr.review_decision };',
+  "const reg = await mcp.sentry.list_regressions({ project: 'checkout' });",
+  'const suspects = await mcp.sentry.list_suspect_commits({ issue_id: reg[0].id });',
+  "const commit = await mcp.github.get_commit({ owner: 'acme', ref: suspects[0].sha });",
+  'const pr = await mcp.github.get_pull_request({ pull_number: commit.pr });',
+  'return { issue: reg[0].id, author: commit.author, pr: pr.number, status: pr.state };',
 ];
 
 const SUBCALLS = [
-  { at: 46, label: '1. sentry.list_regressions', tokens: '1,180 tok kept in Wasm', ms: '0.6 ms' },
-  { at: 74, label: '2. sentry.list_suspect_commits', tokens: '640 tok kept in Wasm', ms: '0.5 ms' },
-  { at: 102, label: '3. github.get_commit', tokens: '1,420 tok kept in Wasm', ms: '0.7 ms' },
-  { at: 130, label: '4. github.get_pull_request', tokens: '1,979 tok kept in Wasm', ms: '0.8 ms' },
+  { at: 72, label: 'sentry.list_regressions', kept: '1,180 tok in Wasm', ms: '0.6 ms' },
+  { at: 118, label: 'sentry.list_suspect_commits', kept: '640 tok in Wasm', ms: '0.5 ms' },
+  { at: 164, label: 'github.get_commit', kept: '1,420 tok in Wasm', ms: '0.7 ms' },
+  { at: 210, label: 'github.get_pull_request', kept: '1,979 tok in Wasm', ms: '0.8 ms' },
 ];
 
 export function Scene4CodeMode() {
   const frame = useCurrentFrame();
-  const returnOpacity = interpolate(frame, [168, 186], [0, 1], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
+  const { fps } = useVideoConfig();
+
+  const handleSpring = spring({
+    frame: Math.max(0, frame - 295),
+    fps,
+    config: { damping: 15, stiffness: 170 },
   });
+  const kpiSpring = spring({
+    frame: Math.max(0, frame - 395),
+    fps,
+    config: { damping: 14, stiffness: 180 },
+  });
+
+  // Animated traveling pulse along Wasm circuit
+  const packetX = (frame * 8) % 100;
 
   return (
     <TelemetryBackdrop accent="emerald">
+      <Audio src={staticFile('audio/scene4.wav')} volume={1} />
+      <Sequence from={295} durationInFrames={30}>
+        <Audio src={staticFile('audio/sfx-chime.wav')} volume={0.55} />
+      </Sequence>
+      <Sequence from={395} durationInFrames={40}>
+        <Audio src={staticFile('audio/sfx-shield.wav')} volume={0.58} />
+      </Sequence>
+
       <StepHeader
-        stepLabel="Step 3 · QuickJS-NG Wasm Code Mode"
-        title="Run a 4-tool cross-server join in ONE run_code turn"
-        subtitle="Instead of bouncing raw JSON through the LLM 4 times, the agent writes TypeScript executed inside a zero-authority QuickJS-NG Wasm sandbox."
+        stepLabel="03 · QuickJS-NG Wasm Code Mode"
+        title="Run multi-step tool joins in ONE sandboxed turn"
+        subtitle="Intermediate payloads stay inside a zero-authority WebAssembly isolate — giant logs offload to SQLite @handles with secrets scrubbed."
         badgeColor={COLORS.emerald}
       />
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1.15fr 1fr', gap: 28 }}>
-        {/* Left: run_code editor */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1.15fr 1fr', gap: 28, flex: 1 }}>
+        {/* Left: run_code Sandbox */}
         <TerminalWindow
-          title="run_code({ code }) — QuickJS-NG WebAssembly Isolate"
-          delay={6}
-          borderColor={`${COLORS.emerald}55`}
-          style={{ height: 670 }}
+          title="run_code() — QuickJS-NG WebAssembly Isolate"
+          delay={8}
+          borderColor={`${COLORS.emerald}66`}
+          glowColor={`${COLORS.emerald}1e`}
+          style={{ height: 600 }}
         >
-          <div style={{ display: 'flex', gap: 10, marginBottom: 18, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 10, marginBottom: 20, flexWrap: 'wrap' }}>
             <TagPill label="32 MB HEAP CAP" color={COLORS.cyan} />
             <TagPill label="CPU GAS LIMIT" color={COLORS.amber} />
-            <TagPill label="NO fs / fetch / process" color={COLORS.emerald} />
+            <TagPill label="NO DISK · NO NET" color={COLORS.emerald} />
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
             {CODE_LINES.map((line, idx) => {
-              const appearAt = 16 + idx * 14;
-              const opacity = interpolate(frame, [appearAt, appearAt + 10], [0, 1], {
+              const appearAt = 24 + idx * 24;
+              const opacity = interpolate(frame, [appearAt, appearAt + 12], [0, 1], {
                 extrapolateLeft: 'clamp',
                 extrapolateRight: 'clamp',
               });
@@ -69,13 +97,14 @@ export function Scene4CodeMode() {
                     display: 'flex',
                     gap: 14,
                     fontSize: 16.5,
-                    lineHeight: 1.45,
+                    lineHeight: 1.48,
                   }}
                 >
                   <span style={{ color: COLORS.textMuted, minWidth: 22 }}>{idx + 1}</span>
                   <span
                     style={{
                       color: idx === CODE_LINES.length - 1 ? COLORS.emerald : COLORS.textPrimary,
+                      fontWeight: idx === CODE_LINES.length - 1 ? 700 : 500,
                     }}
                   >
                     {line}
@@ -85,54 +114,72 @@ export function Scene4CodeMode() {
             })}
           </div>
 
+          {/* Animated Wasm Execution Pulse Bar */}
+          <div
+            style={{
+              marginTop: 24,
+              height: 6,
+              borderRadius: 3,
+              backgroundColor: '#131a24',
+              overflow: 'hidden',
+              position: 'relative',
+            }}
+          >
+            <div
+              style={{
+                position: 'absolute',
+                left: `${packetX - 20}%`,
+                width: '28%',
+                height: '100%',
+                background: `linear-gradient(90deg, transparent, ${COLORS.emerald}, ${COLORS.cyan}, transparent)`,
+              }}
+            />
+          </div>
+
           {/* Compact Final Return Box */}
           <div
             style={{
-              marginTop: 28,
-              opacity: returnOpacity,
-              padding: '18px 20px',
-              borderRadius: 12,
+              marginTop: 24,
+              opacity: interpolate(frame, [240, 260], [0, 1], {
+                extrapolateLeft: 'clamp',
+                extrapolateRight: 'clamp',
+              }),
+              padding: '18px 22px',
+              borderRadius: 14,
               backgroundColor: COLORS.emeraldDim,
-              border: `1px solid ${COLORS.emerald}66`,
+              border: `1.5px solid ${COLORS.emerald}`,
+              boxShadow: `0 0 28px ${COLORS.emerald}2a`,
             }}
           >
-            <div style={{ fontSize: 15, color: COLORS.emerald, fontWeight: 700, marginBottom: 8 }}>
-              RETURNED TO LLM CONTEXT (ONLY 42 TOKENS · 1 TURN):
+            <div style={{ fontSize: 15, color: COLORS.emerald, fontWeight: 800, marginBottom: 6 }}>
+              RETURNED TO LLM CONTEXT · ONLY 42 TOKENS (1 TURN):
             </div>
-            <div style={{ fontSize: 17, color: COLORS.textPrimary }}>
-              {`{ "issue": "SEN-1000", "sha": "a1b2c3d", "author": "alice", "pr": 42, "review": "APPROVED" }`}
+            <div style={{ fontSize: 17.5, color: COLORS.textPrimary, fontWeight: 600 }}>
+              {`{ "issue": "SEN-1000", "author": "alice", "pr": 42, "status": "APPROVED" }`}
             </div>
           </div>
         </TerminalWindow>
 
-        {/* Right: Live Wasm Execution Waterfall */}
-        <PanelCard
-          delay={20}
-          style={{
-            padding: '26px 28px',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div>
+        {/* Right: Sub-Call Waterfall + @handle Offload Funnel */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <PanelCard delay={24} style={{ padding: '22px 26px' }} borderColor={`${COLORS.cyan}55`}>
             <div
               style={{
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                marginBottom: 20,
+                marginBottom: 16,
               }}
             >
-              <span style={{ fontFamily: FONTS.mono, fontSize: 20, fontWeight: 700 }}>
-                Wasm Sub-Call Waterfall
+              <span style={{ fontFamily: FONTS.mono, fontSize: 19, fontWeight: 800 }}>
+                4 Sub-Calls Inside Isolate
               </span>
-              <TagPill label="p95 OVERHEAD: 2.95 ms" color={COLORS.emerald} />
+              <TagPill label="p95: 2.95 ms" color={COLORS.emerald} />
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
               {SUBCALLS.map((call) => {
-                const progress = interpolate(frame, [call.at, call.at + 18], [0, 1], {
+                const progress = interpolate(frame, [call.at, call.at + 16], [0, 1], {
                   extrapolateLeft: 'clamp',
                   extrapolateRight: 'clamp',
                 });
@@ -142,76 +189,157 @@ export function Scene4CodeMode() {
                     style={{
                       opacity: progress,
                       transform: `translateX(${interpolate(progress, [0, 1], [18, 0])}px)`,
-                      padding: '16px 20px',
+                      padding: '12px 16px',
                       borderRadius: 12,
-                      backgroundColor: '#0d1117',
+                      backgroundColor: '#0a0e14',
                       border: `1px solid ${COLORS.borderStrong}`,
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
                     }}
                   >
-                    <div
-                      style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}
-                    >
-                      <span
+                    <div>
+                      <div
                         style={{
                           fontFamily: FONTS.mono,
-                          fontSize: 18,
-                          fontWeight: 700,
+                          fontSize: 17,
+                          fontWeight: 800,
                           color: COLORS.cyan,
                         }}
                       >
                         {call.label}
-                      </span>
-                      <span style={{ fontFamily: FONTS.mono, fontSize: 16, color: COLORS.emerald }}>
-                        ✓ {call.ms}
-                      </span>
+                      </div>
+                      <div
+                        style={{ fontFamily: FONTS.mono, fontSize: 14, color: COLORS.textMuted }}
+                      >
+                        {call.kept} · never sent to LLM
+                      </div>
                     </div>
-                    <div style={{ fontFamily: FONTS.mono, fontSize: 15, color: COLORS.textMuted }}>
-                      {call.tokens} · never serialized to LLM
-                    </div>
+                    <span
+                      style={{
+                        fontFamily: FONTS.mono,
+                        fontSize: 16,
+                        fontWeight: 800,
+                        color: COLORS.emerald,
+                      }}
+                    >
+                      ✓ {call.ms}
+                    </span>
                   </div>
                 );
               })}
             </div>
-          </div>
+          </PanelCard>
 
+          {/* @handle Offloading + Secret Redaction Card */}
           <div
             style={{
-              marginTop: 20,
-              padding: '18px 20px',
-              borderRadius: 12,
-              backgroundColor: COLORS.bgElevated,
-              border: `1px solid ${COLORS.borderStrong}`,
+              opacity: interpolate(frame, [295, 315], [0, 1], {
+                extrapolateLeft: 'clamp',
+                extrapolateRight: 'clamp',
+              }),
+              transform: `scale(${interpolate(handleSpring, [0, 1], [0.94, 1])})`,
+              padding: '20px 26px',
+              borderRadius: 18,
+              background:
+                'linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(14, 19, 26, 0.98))',
+              border: `1.5px solid ${COLORS.cyan}`,
+              boxShadow: `0 0 32px ${COLORS.cyan}26`,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 10,
+              }}
+            >
+              <span
+                style={{
+                  fontFamily: FONTS.mono,
+                  fontSize: 18,
+                  fontWeight: 800,
+                  color: COLORS.cyan,
+                }}
+              >
+                SQLite @handle + Secret Redactor
+              </span>
+              <TagPill label="-98.8% LOG SIZE" color={COLORS.emerald} />
+            </div>
+            <div style={{ fontFamily: FONTS.mono, fontSize: 17, color: COLORS.textPrimary }}>
+              <span style={{ color: COLORS.crimson, textDecoration: 'line-through' }}>
+                21,602 tok log
+              </span>{' '}
+              →{' '}
+              <span style={{ color: COLORS.emerald, fontWeight: 800 }}>@handle_e7a7 (261 tok)</span>
+            </div>
+            <div
+              style={{ fontFamily: FONTS.mono, fontSize: 15, color: COLORS.amber, marginTop: 6 }}
+            >
+              API keys auto-scrubbed → [REDACTED:AWS_ACCESS_KEY]
+            </div>
+          </div>
+
+          {/* Hero Runtime Stat */}
+          <div
+            style={{
+              opacity: interpolate(frame, [395, 412], [0, 1], {
+                extrapolateLeft: 'clamp',
+                extrapolateRight: 'clamp',
+              }),
+              transform: `scale(${interpolate(kpiSpring, [0, 1], [0.9, 1])})`,
+              padding: '18px 26px',
+              borderRadius: 18,
+              backgroundColor: COLORS.emeraldDim,
+              border: `2px solid ${COLORS.emerald}`,
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
             }}
           >
-            <div>
-              <div style={{ fontFamily: FONTS.mono, fontSize: 15, color: COLORS.textMuted }}>
-                MULTI-STEP TOKEN REDUCTION
-              </div>
-              <div
-                style={{
-                  fontFamily: FONTS.mono,
-                  fontSize: 34,
-                  fontWeight: 800,
-                  color: COLORS.emerald,
-                }}
-              >
-                -80.1% tokens
-              </div>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontFamily: FONTS.mono, fontSize: 15, color: COLORS.textMuted }}>
-                OVERSIZED PAYLOADS
-              </div>
-              <div style={{ fontFamily: FONTS.mono, fontSize: 19, color: COLORS.cyan }}>
-                @handle + SecretRedactor
-              </div>
-            </div>
+            <span
+              style={{
+                fontFamily: FONTS.mono,
+                fontSize: 34,
+                fontWeight: 950,
+                color: COLORS.emerald,
+              }}
+            >
+              1 TURN · -80.1%
+            </span>
+            <span style={{ fontFamily: FONTS.mono, fontSize: 18, color: COLORS.textPrimary }}>
+              RUNTIME TOKENS SAVED
+            </span>
           </div>
-        </PanelCard>
+        </div>
       </div>
+
+      <VoiceCaption
+        cues={[
+          {
+            start: 6,
+            end: 215,
+            text: 'Multi-step joins run inside a zero-authority QuickJS-NG Wasm sandbox.',
+            highlight: 'QuickJS-NG Wasm sandbox',
+            color: COLORS.emerald,
+          },
+          {
+            start: 220,
+            end: 385,
+            text: 'Oversized logs offload to SQLite @handles — with leaked secrets auto-scrubbed.',
+            highlight: 'SQLite @handles',
+            color: COLORS.cyan,
+          },
+          {
+            start: 390,
+            end: 492,
+            text: 'One turn. 80.1% fewer runtime tokens.',
+            highlight: '80.1% fewer runtime tokens',
+            color: COLORS.emerald,
+          },
+        ]}
+      />
     </TelemetryBackdrop>
   );
 }

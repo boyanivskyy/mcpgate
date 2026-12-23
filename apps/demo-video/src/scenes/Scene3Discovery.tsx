@@ -1,38 +1,44 @@
-import { interpolate, useCurrentFrame } from 'remotion';
+import {
+  Audio,
+  interpolate,
+  Sequence,
+  spring,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+} from 'remotion';
 import {
   AnimatedCounter,
   PanelCard,
   StepHeader,
   TagPill,
   TelemetryBackdrop,
+  VoiceCaption,
 } from '../components/Primitives';
 import { COLORS, FONTS } from '../theme';
 
 const RAW_JSON_SAMPLE = `{
   "name": "list_regressions",
-  "description": "List recently regressed Sentry issues...",
+  "description": "List recently regressed Sentry issues with full stack metadata...",
   "inputSchema": {
     "type": "object",
     "properties": {
-      "project": { "type": "string", "description": "Sentry project slug." },
+      "project": { "type": "string", "description": "Sentry project slug" },
       "window_hours": { "type": "integer", "minimum": 1, "maximum": 168 },
-      "request_id": { "type": "string", "description": "Optional trace id" },
       "include_metadata": { "type": "boolean", "default": false }
     },
     "required": ["project"]
   }
 }
-// ... × 80 tools dumped into EVERY Turn 1 system prompt`;
+// ... repeated × 80 tools on EVERY SINGLE TURN`;
 
-const COMPACT_DTS = `// discover({ query: "sentry regressions github commit", format: "ts" })
+const COMPACT_DTS = `// discover({ query: "sentry regressions github commit" })
 declare namespace mcp {
   namespace sentry {
-    /** List regressed Sentry issues after a deploy */
+    /** List regressed Sentry issues */
     function list_regressions(args: {
-      project: string;
-      window_hours?: number;
+      project: string; window_hours?: number;
     }): Promise<unknown>;
-
     function list_suspect_commits(args: {
       issue_id: string;
     }): Promise<unknown>;
@@ -46,134 +52,211 @@ declare namespace mcp {
 
 export function Scene3Discovery() {
   const frame = useCurrentFrame();
-  const barWidthRaw = interpolate(frame, [16, 48], [0, 100], {
+  const { fps } = useVideoConfig();
+
+  const barWidthRaw = interpolate(frame, [16, 62], [0, 100], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-  const barWidthGate = interpolate(frame, [38, 72], [0, 5.7], {
+  const barWidthGate = interpolate(frame, [72, 130], [100, 5.7], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
+  });
+  const statSpring = spring({
+    frame: Math.max(0, frame - 210),
+    fps,
+    config: { damping: 14, stiffness: 170 },
   });
 
   return (
-    <TelemetryBackdrop accent="cyan">
+    <TelemetryBackdrop accent="emerald">
+      <Audio src={staticFile('audio/scene3.wav')} volume={1} />
+      <Sequence from={210} durationInFrames={30}>
+        <Audio src={staticFile('audio/sfx-chime.wav')} volume={0.62} />
+      </Sequence>
+
       <StepHeader
-        stepLabel="Step 2 · Compact .d.ts Discovery"
-        title="Discover tools on demand as concise TypeScript signatures"
-        subtitle="SQLite FTS5 BM25 returns typed .d.ts declarations ready for Code Mode, while compiled Ajv validates every argument before dispatch."
-        badgeColor={COLORS.cyan}
+        stepLabel="02 · Compact .d.ts Discovery"
+        title="Collapse 80 schemas into 4 smart meta-tools"
+        subtitle="SQLite WAL + FTS5 indexes every tool locally and serves crisp TypeScript signatures only when the agent needs them."
+        badgeColor={COLORS.emerald}
       />
 
-      {/* Token comparison strip */}
-      <PanelCard delay={6} style={{ padding: '22px 28px', marginBottom: 24 }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
-            <span
-              style={{ width: 230, fontFamily: FONTS.mono, fontSize: 18, color: COLORS.textMuted }}
-            >
-              Raw MCP (80 tools)
-            </span>
-            <div
-              style={{
-                flex: 1,
-                height: 22,
-                backgroundColor: '#1a202a',
-                borderRadius: 8,
-                overflow: 'hidden',
-              }}
-            >
+      {/* Dramatic Animated Token Compression Bar */}
+      <PanelCard
+        delay={8}
+        borderColor={`${COLORS.emerald}55`}
+        glowColor={`${COLORS.emerald}1a`}
+        style={{ padding: '24px 30px', marginBottom: 24 }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+              <span
+                style={{
+                  width: 220,
+                  fontFamily: FONTS.mono,
+                  fontSize: 19,
+                  color: COLORS.textMuted,
+                }}
+              >
+                Raw MCP (80 tools)
+              </span>
               <div
                 style={{
-                  width: `${barWidthRaw}%`,
-                  height: '100%',
-                  background: `linear-gradient(90deg, ${COLORS.crimson}, #ff6b81)`,
-                  borderRadius: 8,
+                  flex: 1,
+                  height: 24,
+                  backgroundColor: '#131922',
+                  borderRadius: 10,
+                  overflow: 'hidden',
                 }}
-              />
+              >
+                <div
+                  style={{
+                    width: `${barWidthRaw}%`,
+                    height: '100%',
+                    background: `linear-gradient(90deg, ${COLORS.amber}, ${COLORS.crimson})`,
+                    borderRadius: 10,
+                  }}
+                />
+              </div>
+              <span
+                style={{
+                  width: 170,
+                  textAlign: 'right',
+                  fontSize: 24,
+                  fontWeight: 800,
+                  color: COLORS.crimson,
+                }}
+              >
+                <AnimatedCounter
+                  from={0}
+                  to={25553}
+                  startFrame={16}
+                  durationFrames={46}
+                  suffix=" tok"
+                />
+              </span>
             </div>
-            <span
-              style={{
-                width: 210,
-                textAlign: 'right',
-                fontSize: 22,
-                fontWeight: 700,
-                color: COLORS.crimson,
-              }}
-            >
-              <AnimatedCounter
-                from={0}
-                to={25553}
-                startFrame={16}
-                durationFrames={32}
-                suffix=" tok"
-              />
-            </span>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+              <span
+                style={{
+                  width: 220,
+                  fontFamily: FONTS.mono,
+                  fontSize: 19,
+                  color: COLORS.emerald,
+                  fontWeight: 800,
+                }}
+              >
+                toolward (4 meta)
+              </span>
+              <div
+                style={{
+                  flex: 1,
+                  height: 24,
+                  backgroundColor: '#131922',
+                  borderRadius: 10,
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{
+                    width: `${barWidthGate}%`,
+                    height: '100%',
+                    backgroundColor: COLORS.emerald,
+                    boxShadow: `0 0 22px ${COLORS.emerald}`,
+                    borderRadius: 10,
+                  }}
+                />
+              </div>
+              <span
+                style={{
+                  width: 170,
+                  textAlign: 'right',
+                  fontSize: 24,
+                  fontWeight: 900,
+                  color: COLORS.emerald,
+                }}
+              >
+                <AnimatedCounter
+                  from={25553}
+                  to={1462}
+                  startFrame={72}
+                  durationFrames={58}
+                  suffix=" tok"
+                />
+              </span>
+            </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
-            <span
-              style={{
-                width: 230,
-                fontFamily: FONTS.mono,
-                fontSize: 18,
-                color: COLORS.emerald,
-                fontWeight: 700,
-              }}
-            >
-              mcpgate (4 meta + 1)
-            </span>
+          {/* Big Hero -94.3% Badge */}
+          <div
+            style={{
+              padding: '18px 26px',
+              borderRadius: 18,
+              backgroundColor: COLORS.emeraldDim,
+              border: `2px solid ${COLORS.emerald}`,
+              boxShadow: `0 0 36px ${COLORS.emerald}44`,
+              textAlign: 'center',
+              transform: `scale(${frame >= 210 ? interpolate(statSpring, [0, 1], [0.82, 1]) : 0.92})`,
+              opacity: interpolate(frame, [105, 130], [0, 1], {
+                extrapolateLeft: 'clamp',
+                extrapolateRight: 'clamp',
+              }),
+            }}
+          >
             <div
               style={{
-                flex: 1,
-                height: 22,
-                backgroundColor: '#1a202a',
-                borderRadius: 8,
-                overflow: 'hidden',
-              }}
-            >
-              <div
-                style={{
-                  width: `${barWidthGate}%`,
-                  height: '100%',
-                  backgroundColor: COLORS.emerald,
-                  borderRadius: 8,
-                }}
-              />
-            </div>
-            <span
-              style={{
-                width: 210,
-                textAlign: 'right',
-                fontSize: 22,
-                fontWeight: 800,
+                fontFamily: FONTS.mono,
+                fontSize: 48,
+                fontWeight: 950,
                 color: COLORS.emerald,
+                lineHeight: 1,
               }}
             >
-              <AnimatedCounter
-                from={25553}
-                to={1462}
-                startFrame={38}
-                durationFrames={34}
-                suffix=" tok (-94%)"
-              />
-            </span>
+              -94.3%
+            </div>
+            <div
+              style={{
+                fontFamily: FONTS.mono,
+                fontSize: 14,
+                fontWeight: 700,
+                color: COLORS.textPrimary,
+                marginTop: 6,
+              }}
+            >
+              UPFRONT BLOAT
+            </div>
           </div>
         </div>
       </PanelCard>
 
-      {/* Side-by-side schema vs .d.ts */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.1fr', gap: 26 }}>
-        <PanelCard delay={18} borderColor={`${COLORS.crimson}44`} style={{ padding: '22px 26px' }}>
+      {/* Side-by-side Transformation */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 90px 1.12fr',
+          gap: 16,
+          alignItems: 'stretch',
+          flex: 1,
+        }}
+      >
+        <PanelCard
+          delay={24}
+          borderColor={`${COLORS.crimson}44`}
+          style={{ padding: '22px 26px', opacity: 0.85 }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 14 }}>
             <span
               style={{
                 fontFamily: FONTS.mono,
-                fontSize: 19,
+                fontSize: 18,
                 color: COLORS.crimson,
-                fontWeight: 700,
+                fontWeight: 800,
               }}
             >
-              BEFORE · Raw JSON Schema Boilerplate
+              BEFORE · Raw JSON Schema
             </span>
             <TagPill label="NOISY" color={COLORS.crimson} />
           </div>
@@ -181,8 +264,8 @@ export function Scene3Discovery() {
             style={{
               margin: 0,
               fontFamily: FONTS.mono,
-              fontSize: 16,
-              lineHeight: 1.5,
+              fontSize: 16.5,
+              lineHeight: 1.52,
               color: COLORS.textMuted,
               whiteSpace: 'pre-wrap',
             }}
@@ -191,17 +274,65 @@ export function Scene3Discovery() {
           </pre>
         </PanelCard>
 
-        <PanelCard delay={36} borderColor={`${COLORS.emerald}66`} style={{ padding: '22px 26px' }}>
+        {/* Glowing morph arrow */}
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 10,
+          }}
+        >
+          <div
+            style={{
+              width: 68,
+              height: 68,
+              borderRadius: '50%',
+              backgroundColor: COLORS.emeraldDim,
+              border: `2px solid ${COLORS.emerald}`,
+              boxShadow: `0 0 28px ${COLORS.emerald}55`,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 32,
+              fontWeight: 900,
+              color: COLORS.emerald,
+            }}
+          >
+            →
+          </div>
+          <span
+            style={{
+              fontFamily: FONTS.mono,
+              fontSize: 13,
+              fontWeight: 800,
+              color: COLORS.cyan,
+              textAlign: 'center',
+            }}
+          >
+            FTS5
+            <br />
+            BM25
+          </span>
+        </div>
+
+        <PanelCard
+          delay={68}
+          borderColor={`${COLORS.emerald}77`}
+          glowColor={`${COLORS.emerald}22`}
+          style={{ padding: '22px 26px' }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 14 }}>
             <span
               style={{
                 fontFamily: FONTS.mono,
-                fontSize: 19,
+                fontSize: 18,
                 color: COLORS.emerald,
-                fontWeight: 700,
+                fontWeight: 800,
               }}
             >
-              AFTER · mcpgate discover() → .d.ts
+              AFTER · toolward discover() → .d.ts
             </span>
             <TagPill label="AJV PRE-VALIDATED" color={COLORS.emerald} />
           </div>
@@ -209,7 +340,7 @@ export function Scene3Discovery() {
             style={{
               margin: 0,
               fontFamily: FONTS.mono,
-              fontSize: 16.5,
+              fontSize: 17,
               lineHeight: 1.48,
               color: COLORS.textPrimary,
               whiteSpace: 'pre-wrap',
@@ -219,6 +350,25 @@ export function Scene3Discovery() {
           </pre>
         </PanelCard>
       </div>
+
+      <VoiceCaption
+        cues={[
+          {
+            start: 6,
+            end: 165,
+            text: '80 bloated schemas collapse into 4 smart meta-tools with on-demand .d.ts signatures.',
+            highlight: '4 smart meta-tools',
+            color: COLORS.cyan,
+          },
+          {
+            start: 170,
+            end: 318,
+            text: '25,553 tokens down to 1,462 — 94.3% less upfront bloat.',
+            highlight: '94.3% less upfront bloat',
+            color: COLORS.emerald,
+          },
+        ]}
+      />
     </TelemetryBackdrop>
   );
 }
