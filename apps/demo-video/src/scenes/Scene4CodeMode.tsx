@@ -37,12 +37,12 @@ export function Scene4CodeMode() {
   const { fps } = useVideoConfig();
 
   const handleSpring = spring({
-    frame: Math.max(0, frame - 350),
+    frame: Math.max(0, frame - 385),
     fps,
     config: { damping: 15, stiffness: 170 },
   });
   const kpiSpring = spring({
-    frame: Math.max(0, frame - 470),
+    frame: Math.max(0, frame - 515),
     fps,
     config: { damping: 14, stiffness: 180 },
   });
@@ -53,10 +53,10 @@ export function Scene4CodeMode() {
   return (
     <TelemetryBackdrop accent="emerald">
       <Audio src={staticFile('audio/scene4.wav')} volume={1} />
-      <Sequence from={350} durationInFrames={30}>
+      <Sequence from={385} durationInFrames={30}>
         <Audio src={staticFile('audio/sfx-chime.wav')} volume={0.5} />
       </Sequence>
-      <Sequence from={470} durationInFrames={40}>
+      <Sequence from={515} durationInFrames={40}>
         <Audio src={staticFile('audio/sfx-shield.wav')} volume={0.52} />
       </Sequence>
 
@@ -234,7 +234,7 @@ export function Scene4CodeMode() {
           {/* @handle Offloading + Secret Redaction Card */}
           <div
             style={{
-              opacity: interpolate(frame, [350, 370], [0, 1], {
+              opacity: interpolate(frame, [385, 405], [0, 1], {
                 extrapolateLeft: 'clamp',
                 extrapolateRight: 'clamp',
               }),
@@ -284,7 +284,7 @@ export function Scene4CodeMode() {
           {/* Hero Runtime Stat */}
           <div
             style={{
-              opacity: interpolate(frame, [470, 488], [0, 1], {
+              opacity: interpolate(frame, [515, 533], [0, 1], {
                 extrapolateLeft: 'clamp',
                 extrapolateRight: 'clamp',
               }),
@@ -319,21 +319,21 @@ export function Scene4CodeMode() {
         cues={[
           {
             start: 6,
-            end: 325,
+            end: 360,
             text: 'Multi-step joins run inside a zero-authority QuickJS-NG Wasm sandbox.',
             highlight: 'QuickJS-NG Wasm sandbox',
             color: COLORS.emerald,
           },
           {
-            start: 330,
-            end: 462,
+            start: 365,
+            end: 505,
             text: 'Huge logs get auto-redacted and offloaded to SQLite @handles.',
             highlight: 'SQLite @handles',
             color: COLORS.cyan,
           },
           {
-            start: 468,
-            end: 576,
+            start: 510,
+            end: 630,
             text: 'One turn. 80.1% fewer runtime tokens.',
             highlight: '80.1% fewer runtime tokens',
             color: COLORS.emerald,

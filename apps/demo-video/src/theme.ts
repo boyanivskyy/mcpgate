@@ -2,14 +2,14 @@ export const VIDEO_FPS = 30;
 export const VIDEO_WIDTH = 1920;
 export const VIDEO_HEIGHT = 1080;
 
-// Synced directly to Grade-A mastered Kokoro-82M voiceover (af_heart)
+// Synced directly to broadcast-mastered Kokoro-82M male voiceover (am_michael)
 export const SCENE_DURATIONS = {
-  intro: 575, // 19.2s (VO: 18.40s) — Context Bomb -> Toolward Shield Slam
-  setup: 532, // 17.7s (VO: 17.00s) — bun/npm/pnpm/yarn install + 5-harness broadcast
-  discovery: 448, // 14.9s (VO: 14.15s) — 80 schemas -> 4 meta-tools (-94.3%)
-  codeMode: 584, // 19.5s (VO: 18.70s) — QuickJS-NG Wasm Engine + @handle funnel
-  firewall: 498, // 16.6s (VO: 15.80s) — Lethal Trifecta Live Firewall Intercept
-  outro: 420, // 14.0s (VO: 12.28s) — Verified 4-way benchmark + npm/bun/pnpm/yarn Launch CTA
+  intro: 612, // 20.4s (VO: 19.63s) — Context Bomb -> Toolward Shield Slam
+  setup: 586, // 19.5s (VO: 18.77s) — bun/npm/pnpm/yarn install + 5-harness broadcast
+  discovery: 496, // 16.5s (VO: 15.75s) — 80 schemas -> 4 meta-tools (-94.3%)
+  codeMode: 638, // 21.3s (VO: 20.52s) — QuickJS-NG Wasm Engine + @handle funnel
+  firewall: 546, // 18.2s (VO: 17.45s) — Lethal Trifecta Live Firewall Intercept
+  outro: 455, // 15.2s (VO: 13.50s) — Verified 4-way benchmark + npm/bun/pnpm/yarn Launch CTA
 } as const;
 
 export const TRANSITION_FRAMES = 15;

@@ -53,7 +53,7 @@ function makeRng(seed: number): () => number {
 
 // 1. Warm modern tech ambient pulse bed (64 seconds, 116 BPM, Dm9 -> Bbmaj7 -> Fmaj9 -> Csus2)
 async function generateMusicBed(): Promise<void> {
-  const durationSec = 112;
+  const durationSec = 116;
   const total = SAMPLE_RATE * durationSec;
   const left = new Float32Array(total);
   const right = new Float32Array(total);

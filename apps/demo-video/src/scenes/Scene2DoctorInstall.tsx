@@ -22,13 +22,13 @@ const HARNESSES = [
   {
     name: 'Antigravity',
     detail: 'Native Plugin + PreToolUse Hooks',
-    at: 265,
+    at: 285,
     color: COLORS.emerald,
   },
-  { name: 'Claude Code', detail: '~/.claude.json + Bash/CLI Hooks', at: 292, color: COLORS.cyan },
-  { name: 'Cursor', detail: '~/.cursor/mcp.json + Backups', at: 320, color: COLORS.violet },
-  { name: 'Codex CLI', detail: '~/.codex/config.toml Protected', at: 348, color: COLORS.amber },
-  { name: 'ChatGPT', detail: 'Bearer-Auth Remote /mcp Connector', at: 376, color: COLORS.emerald },
+  { name: 'Claude Code', detail: '~/.claude.json + Bash/CLI Hooks', at: 315, color: COLORS.cyan },
+  { name: 'Cursor', detail: '~/.cursor/mcp.json + Backups', at: 345, color: COLORS.violet },
+  { name: 'Codex CLI', detail: '~/.codex/config.toml Protected', at: 375, color: COLORS.amber },
+  { name: 'ChatGPT', detail: 'Bearer-Auth Remote /mcp Connector', at: 405, color: COLORS.emerald },
 ];
 
 export function Scene2DoctorInstall() {
@@ -36,7 +36,7 @@ export function Scene2DoctorInstall() {
   const { fps } = useVideoConfig();
 
   const undoSpring = spring({
-    frame: Math.max(0, frame - 425),
+    frame: Math.max(0, frame - 460),
     fps,
     config: { damping: 14, stiffness: 170 },
   });
@@ -44,10 +44,10 @@ export function Scene2DoctorInstall() {
   return (
     <TelemetryBackdrop accent="cyan">
       <Audio src={staticFile('audio/scene2.wav')} volume={1} />
-      <Sequence from={265} durationInFrames={30}>
+      <Sequence from={285} durationInFrames={30}>
         <Audio src={staticFile('audio/sfx-chime.wav')} volume={0.5} />
       </Sequence>
-      <Sequence from={425} durationInFrames={30}>
+      <Sequence from={460} durationInFrames={30}>
         <Audio src={staticFile('audio/sfx-chime.wav')} volume={0.58} />
       </Sequence>
 
@@ -102,7 +102,7 @@ export function Scene2DoctorInstall() {
               </div>
             )}
 
-            {frame > 420 && (
+            {frame > 455 && (
               <div
                 style={{
                   marginTop: 28,
@@ -201,21 +201,21 @@ export function Scene2DoctorInstall() {
         cues={[
           {
             start: 6,
-            end: 230,
+            end: 255,
             text: 'Install globally with bun, npm, pnpm, or yarn — then run toolward setup.',
             highlight: 'bun, npm, pnpm, or yarn',
             color: COLORS.emerald,
           },
           {
-            start: 235,
-            end: 415,
+            start: 260,
+            end: 450,
             text: 'Shields Antigravity, Claude Code, Cursor, Codex & ChatGPT in 30 seconds.',
             highlight: '30 seconds',
             color: COLORS.cyan,
           },
           {
-            start: 420,
-            end: 525,
+            start: 455,
+            end: 578,
             text: 'Want to turn it off? One command restores everything: toolward undo.',
             highlight: 'toolward undo',
             color: COLORS.emerald,

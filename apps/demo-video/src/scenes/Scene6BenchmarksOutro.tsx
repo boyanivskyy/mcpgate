@@ -53,9 +53,9 @@ export function Scene6BenchmarksOutro() {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  // Phase A (0..190): Racing 4-Way Benchmark Bars
-  // Phase B (190..420): Unforgettable Launch End Card with bun/npm/pnpm/yarn switcher
-  const ctaStart = 190;
+  // Phase A (0..205): Racing 4-Way Benchmark Bars
+  // Phase B (205..455): Unforgettable Launch End Card with bun/npm/pnpm/yarn switcher
+  const ctaStart = 205;
   const inCta = frame >= ctaStart;
 
   const benchOpacity = interpolate(frame, [ctaStart - 16, ctaStart], [1, 0], {
@@ -283,14 +283,14 @@ export function Scene6BenchmarksOutro() {
         cues={[
           {
             start: 6,
-            end: 182,
+            end: 196,
             text: '91.9% fewer tokens. Under 3ms overhead. 100% red-team block rate.',
             highlight: '91.9% fewer tokens',
             color: COLORS.emerald,
           },
           {
-            start: 192,
-            end: 412,
+            start: 206,
+            end: 446,
             text: 'Open source, MIT licensed, and live on npm — give toolward a try today.',
             highlight: 'live on npm',
             color: COLORS.emerald,

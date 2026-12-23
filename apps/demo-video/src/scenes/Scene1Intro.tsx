@@ -42,9 +42,9 @@ export function Scene1Intro() {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  // Phase A (0..465): The Context Bomb & Prompt-Injection Exposure
-  // Phase B (465..575): "So I built toolward." — Dramatic Emerald Shield Slam Takeover
-  const revealStart = 465;
+  // Phase A (0..495): The Context Bomb & Prompt-Injection Exposure
+  // Phase B (495..612): "So I built toolward." — Dramatic Emerald Shield Slam Takeover
+  const revealStart = 495;
   const inReveal = frame >= revealStart;
 
   const chaosOpacity = interpolate(frame, [revealStart - 16, revealStart], [1, 0], {
@@ -372,21 +372,21 @@ export function Scene1Intro() {
         cues={[
           {
             start: 6,
-            end: 210,
+            end: 225,
             text: "Here's a wild stat: your AI agent burns 25,553 tokens before Turn 1.",
             highlight: '25,553 tokens',
             color: COLORS.crimson,
           },
           {
-            start: 215,
-            end: 455,
+            start: 230,
+            end: 485,
             text: 'Raw MCP schemas flood every prompt — exposing you to prompt-injection attacks.',
             highlight: 'prompt-injection attacks',
             color: COLORS.amber,
           },
           {
-            start: 465,
-            end: 568,
+            start: 495,
+            end: 604,
             text: 'So I built toolward 1.0 — zero-Docker Wasm Gateway & Runtime Firewall.',
             highlight: 'toolward 1.0',
             color: COLORS.emerald,

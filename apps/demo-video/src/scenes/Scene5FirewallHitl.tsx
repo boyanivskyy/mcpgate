@@ -26,7 +26,7 @@ export function Scene5FirewallHitl() {
   // 115..205: "...tries to steal your secrets via curl or email..." -> Node 2 fires, beam races to Node 3
   // 215+: "...toolward stops the Lethal Trifecta live..." -> SHIELD WALL SLAMS DOWN!
   // 340+: "Twenty-five out of twenty-five red-team attacks blocked." -> 25/25 stamp!
-  const blockAt = 235;
+  const blockAt = 255;
   const blocked = frame >= blockAt;
 
   const beam1Pct = interpolate(frame, [75, 130], [0, 100], {
@@ -48,7 +48,7 @@ export function Scene5FirewallHitl() {
     frame >= blockAt && frame < blockAt + 14 ? Math.sin((frame - blockAt) * 2.6) * 8 : 0;
 
   const badgeSpring = spring({
-    frame: Math.max(0, frame - 365),
+    frame: Math.max(0, frame - 400),
     fps,
     config: { damping: 14, stiffness: 170 },
   });
@@ -59,7 +59,7 @@ export function Scene5FirewallHitl() {
       <Sequence from={blockAt} durationInFrames={36}>
         <Audio src={staticFile('audio/sfx-block.wav')} volume={0.78} />
       </Sequence>
-      <Sequence from={365} durationInFrames={30}>
+      <Sequence from={400} durationInFrames={30}>
         <Audio src={staticFile('audio/sfx-chime.wav')} volume={0.58} />
       </Sequence>
 
@@ -347,7 +347,7 @@ export function Scene5FirewallHitl() {
 
           <div
             style={{
-              opacity: interpolate(frame, [360, 378], [0, 1], {
+              opacity: interpolate(frame, [395, 412], [0, 1], {
                 extrapolateLeft: 'clamp',
                 extrapolateRight: 'clamp',
               }),
@@ -395,21 +395,21 @@ export function Scene5FirewallHitl() {
         cues={[
           {
             start: 6,
-            end: 225,
+            end: 245,
             text: 'Poisoned webpage → reads secrets → tries curl or email exfiltration.',
             highlight: 'reads secrets',
             color: COLORS.crimson,
           },
           {
-            start: 235,
-            end: 358,
+            start: 255,
+            end: 392,
             text: 'toolward catches the Lethal Trifecta live — across MCP servers AND CLI plugins.',
             highlight: 'MCP servers AND CLI plugins',
             color: COLORS.emerald,
           },
           {
-            start: 365,
-            end: 490,
+            start: 400,
+            end: 538,
             text: '25 out of 25 red-team attacks — stopped cold.',
             highlight: '25 out of 25',
             color: COLORS.emerald,
